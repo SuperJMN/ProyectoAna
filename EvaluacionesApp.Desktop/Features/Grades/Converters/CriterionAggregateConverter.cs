@@ -80,33 +80,6 @@ public class IsLeafConverter : IValueConverter
         => throw new NotSupportedException();
 }
 
-public class NullableDecimalTextConverter : IValueConverter
-{
-    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
-    {
-        return value is decimal score ? score.ToString(culture) : string.Empty;
-    }
-
-    public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
-    {
-        if (value is not string text)
-        {
-            return value;
-        }
-
-        if (string.IsNullOrWhiteSpace(text))
-        {
-            return null;
-        }
-
-        // La coma y el punto valen siempre como separador decimal; no se admiten separadores de miles.
-        var normalized = text.Replace(',', '.');
-        return decimal.TryParse(normalized, NumberStyles.Number & ~NumberStyles.AllowThousands, CultureInfo.InvariantCulture, out var score)
-            ? score
-            : new BindingNotification(new FormatException("La nota debe ser un numero"), BindingErrorType.DataValidationError);
-    }
-}
-
 // Devuelve un ScoreBinding para un par (ScoreRow, Criterion)
 public class RowCriterionToBindingConverter : IMultiValueConverter
 {

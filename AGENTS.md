@@ -12,7 +12,7 @@
 - `Course` contiene `Classes`, `Criteria` y la lista de `Terms`.
 - `Criterion.Term` define a qué trimestre pertenece un criterio. Si el término es `null`, el criterio se trata como legado del primer trimestre.
 - `Assessment` no tiene `Term`: una nota se identifica por `StudentId + CriterionId`. Para separar trimestres, los criterios de cada trimestre deben tener IDs distintos.
-- Los criterios forman un árbol. Las notas se editan solo en hojas; los padres muestran agregados calculados desde sus hijos.
+- Los criterios forman un árbol. Las notas se editan solo en hojas; los padres muestran agregados calculados desde sus hijos. Un criterio sin nota no cuenta como cero, ni en los padres ni en la nota global: solo pondera lo evaluado.
 - Los pesos de criterios se interpretan como no negativos y se normalizan al calcular totales.
 - Los pesos se guardan como fracción (0 a 1) y se editan como porcentaje. Los hermanos de un mismo trimestre no pueden superar el 100 % (`CriterionWeights`); sumar menos se permite con aviso. Los datos antiguos que lo superan no se modifican solos: se avisa y se ofrece ajustarlos.
 
