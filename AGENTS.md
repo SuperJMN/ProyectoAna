@@ -36,7 +36,7 @@
 - Usar ReactiveUI y DynamicData para flujos de estado y colecciones reactivas.
 - Preferir `ReactiveUI.Validation` para formularios editables.
 - Evitar lógica de refresh imperativa salvo que simplifique claramente el flujo y no duplique estado.
-- Los iconos propios se usan como `school:nombre` y se dibujan en `Icons/SchoolIcons.axaml`: a color para las secciones y solo trazo (`Line`) para los botones, donde toman el color del texto.
+- Los iconos propios se usan como `school:nombre` y se dibujan a color en `Icons/SchoolIcons.axaml`. Los botones (`Styles/EnhancedButton.axaml`) llevan relleno claro y contorno de tinta para que esos iconos se lean encima; no mezclar con iconos `mdi-`.
 - Inspeccionar el código local de Zafiro cuando haga falta:
   - Zafiro: `/mnt/fast/Repos/Zafiro`
   - Zafiro.Avalonia: `/mnt/fast/Repos/Zafiro.Avalonia`

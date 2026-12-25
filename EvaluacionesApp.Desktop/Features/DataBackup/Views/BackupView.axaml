@@ -22,7 +22,7 @@
                     <TextBlock Text="El archivo contiene datos de tus alumnos y no está protegido con contraseña."
                                TextWrapping="Wrap" />
                     <EnhancedButton Content="Guardar copia"
-                                    Icon="{Icon school:save}"
+                                    Icon="{Icon school:archive-box-save}"
                                     Classes="Primary"
                                     Command="{Binding SaveBackup}" />
                 </FlexPanel>

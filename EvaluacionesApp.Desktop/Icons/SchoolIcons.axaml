@@ -2,20 +2,10 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <!--
         Iconos propios, dibujados sobre un lienzo de 48 x 48. Se usan como "school:nombre".
-        Los de sección van a color. Los de botón son solo trazo y toman el color del texto del botón.
+        Ink es el contorno sobre un relleno. Outer queda directamente sobre el fondo y toma el color de IconOptions.Fill.
     -->
     <Styles.Resources>
         <ResourceDictionary>
-            <ResourceDictionary.ThemeDictionaries>
-                <!-- Trazos que quedan directamente sobre el fondo de la ventana. -->
-                <ResourceDictionary x:Key="Default">
-                    <SolidColorBrush x:Key="SchoolIconOuterInk" Color="#1E2A3A" />
-                </ResourceDictionary>
-                <ResourceDictionary x:Key="Dark">
-                    <SolidColorBrush x:Key="SchoolIconOuterInk" Color="#DCE4EE" />
-                </ResourceDictionary>
-            </ResourceDictionary.ThemeDictionaries>
-
             <Template x:Key="SchoolIcon.notebook">
                 <Viewbox>
                     <Canvas Width="48" Height="48">
@@ -27,7 +17,6 @@
                     </Canvas>
                 </Viewbox>
             </Template>
-
             <Template x:Key="SchoolIcon.books">
                 <Viewbox>
                     <Canvas Width="48" Height="48">
@@ -39,7 +28,6 @@
                     </Canvas>
                 </Viewbox>
             </Template>
-
             <Template x:Key="SchoolIcon.blackboard">
                 <Viewbox>
                     <Canvas Width="48" Height="48">
@@ -51,7 +39,6 @@
                     </Canvas>
                 </Viewbox>
             </Template>
-
             <Template x:Key="SchoolIcon.backpack">
                 <Viewbox>
                     <Canvas Width="48" Height="48">
@@ -64,7 +51,6 @@
                     </Canvas>
                 </Viewbox>
             </Template>
-
             <Template x:Key="SchoolIcon.scales">
                 <Viewbox>
                     <Canvas Width="48" Height="48">
@@ -78,7 +64,6 @@
                     </Canvas>
                 </Viewbox>
             </Template>
-
             <Template x:Key="SchoolIcon.graded-exam">
                 <Viewbox>
                     <Canvas Width="48" Height="48">
@@ -91,7 +76,6 @@
                     </Canvas>
                 </Viewbox>
             </Template>
-
             <Template x:Key="SchoolIcon.archive-box">
                 <Viewbox>
                     <Canvas Width="48" Height="48">
@@ -102,155 +86,217 @@
                     </Canvas>
                 </Viewbox>
             </Template>
-
+            <Template x:Key="SchoolIcon.book">
+                <Viewbox>
+                    <Canvas Width="48" Height="48">
+                        <Path Classes="Ink" Fill="#4C9F70" Data="M8 9A4 4 0 0 1 12 5H39V43H12A4 4 0 0 1 8 39Z" />
+                        <Path Classes="Ink" Fill="#FFFDF6" Data="M8 39A4 4 0 0 1 12 35H39V43H12A4 4 0 0 1 8 39Z" />
+                        <Path Classes="Ink" Fill="#F6C445" Data="M18 12H30A1 1 0 0 1 31 13V21A1 1 0 0 1 30 22H18A1 1 0 0 1 17 21V13A1 1 0 0 1 18 12Z" />
+                    </Canvas>
+                </Viewbox>
+            </Template>
             <Template x:Key="SchoolIcon.book-add">
                 <Viewbox>
                     <Canvas Width="48" Height="48">
-                        <Path Classes="Line" Data="M27 40H11A4 4 0 0 1 7 36V10A4 4 0 0 1 11 6H37V22M7 36A4 4 0 0 1 11 32H24M14 13H29M37 28V42M30 35H44" />
+                        <Canvas Width="48" Height="48" RenderTransform="scale(0.84)" RenderTransformOrigin="0,0">
+                            <Path Classes="Ink" Fill="#4C9F70" Data="M8 9A4 4 0 0 1 12 5H39V43H12A4 4 0 0 1 8 39Z" />
+                            <Path Classes="Ink" Fill="#FFFDF6" Data="M8 39A4 4 0 0 1 12 35H39V43H12A4 4 0 0 1 8 39Z" />
+                            <Path Classes="Ink" Fill="#F6C445" Data="M18 12H30A1 1 0 0 1 31 13V21A1 1 0 0 1 30 22H18A1 1 0 0 1 17 21V13A1 1 0 0 1 18 12Z" />
+                        </Canvas>
+                        <Path Classes="Ink" Fill="#4C9F70" Data="M27.7 37A9.3 9.3 0 1 1 46.3 37A9.3 9.3 0 1 1 27.7 37Z" />
+                        <Path Classes="Chalk" Data="M37 32.5V41.5M32.5 37H41.5" />
                     </Canvas>
                 </Viewbox>
             </Template>
-
-            <Template x:Key="SchoolIcon.bin">
-                <Viewbox>
-                    <Canvas Width="48" Height="48">
-                        <Path Classes="Line" Data="M9 13H39M12.5 13L15 41H33L35.5 13M19 13V7H29V13M20.5 20L21.5 34M27.5 20L26.5 34" />
-                    </Canvas>
-                </Viewbox>
-            </Template>
-
             <Template x:Key="SchoolIcon.blackboard-add">
                 <Viewbox>
                     <Canvas Width="48" Height="48">
-                        <Path Classes="Line" Data="M27 33H5V7H43V22M12 33L9 42M13 25L17.5 14L22 25M14.5 21.5H20.5M37 28V42M30 35H44" />
+                        <Canvas Width="48" Height="48" RenderTransform="scale(0.84)" RenderTransformOrigin="0,0">
+                            <Path Classes="Outer" Data="M14 34L10 43M34 34L38 43" />
+                            <Path Classes="Ink" Fill="#D79B5B" Data="M6.5 6H41.5A2.5 2.5 0 0 1 44 8.5V31.5A2.5 2.5 0 0 1 41.5 34H6.5A2.5 2.5 0 0 1 4 31.5V8.5A2.5 2.5 0 0 1 6.5 6Z" />
+                            <Path Classes="Ink" Fill="#2F6F57" Data="M10 11H38A1 1 0 0 1 39 12V28A1 1 0 0 1 38 29H10A1 1 0 0 1 9 28V12A1 1 0 0 1 10 11Z" />
+                            <Path Classes="Chalk" Data="M14 25L18 15L22 25M15.5 21.5H20.5" />
+                            <Path Classes="Chalk" Data="M27 18.5H34M27 24H32" />
+                        </Canvas>
+                        <Path Classes="Ink" Fill="#4C9F70" Data="M27.7 37A9.3 9.3 0 1 1 46.3 37A9.3 9.3 0 1 1 27.7 37Z" />
+                        <Path Classes="Chalk" Data="M37 32.5V41.5M32.5 37H41.5" />
                     </Canvas>
                 </Viewbox>
             </Template>
-
             <Template x:Key="SchoolIcon.backpack-add">
                 <Viewbox>
                     <Canvas Width="48" Height="48">
-                        <Path Classes="Line" Data="M27 42H13A4 4 0 0 1 9 38V22A13 12 0 0 1 35 22M17 11V9A5 5 0 0 1 27 9V11M9 28H25M17 28V33M37 28V42M30 35H44" />
+                        <Canvas Width="48" Height="48" RenderTransform="scale(0.84)" RenderTransformOrigin="0,0">
+                            <Path Classes="Outer" Data="M18.5 11V9.5A5.5 5.5 0 0 1 29.5 9.5V11" />
+                            <Path Classes="Ink" Fill="#2F6DB0" Data="M10 27H7.5A2.5 2.5 0 0 0 5 29.5V36A2.5 2.5 0 0 0 7.5 38.5H10ZM38 27H40.5A2.5 2.5 0 0 1 43 29.5V36A2.5 2.5 0 0 1 40.5 38.5H38Z" />
+                            <Path Classes="Ink" Fill="#4A90D9" Data="M10 23A14 13 0 0 1 38 23V39A4 4 0 0 1 34 43H14A4 4 0 0 1 10 39Z" />
+                            <Path Classes="Ink" Data="M19 18.5H29" />
+                            <Path Classes="Ink" Fill="#F6C445" Data="M18 26H30A2.5 2.5 0 0 1 32.5 28.5V35.5A2.5 2.5 0 0 1 30 38H18A2.5 2.5 0 0 1 15.5 35.5V28.5A2.5 2.5 0 0 1 18 26Z" />
+                            <Path Classes="Ink" Data="M15.5 31H32.5M24 31V33.5" />
+                        </Canvas>
+                        <Path Classes="Ink" Fill="#4C9F70" Data="M27.7 37A9.3 9.3 0 1 1 46.3 37A9.3 9.3 0 1 1 27.7 37Z" />
+                        <Path Classes="Chalk" Data="M37 32.5V41.5M32.5 37H41.5" />
                     </Canvas>
                 </Viewbox>
             </Template>
-
-            <Template x:Key="SchoolIcon.clipboard">
-                <Viewbox>
-                    <Canvas Width="48" Height="48">
-                        <Path Classes="Line" Data="M16 9H11A3 3 0 0 0 8 12V39A3 3 0 0 0 11 42H37A3 3 0 0 0 40 39V12A3 3 0 0 0 37 9H32M16 6H32V13H16ZM15 21H33M15 28H33M15 35H26" />
-                    </Canvas>
-                </Viewbox>
-            </Template>
-
-            <Template x:Key="SchoolIcon.checklist">
-                <Viewbox>
-                    <Canvas Width="48" Height="48">
-                        <Path Classes="Line" Data="M7 13L11 17L18 8M7 32L11 36L18 27M25 13H42M25 32H42" />
-                    </Canvas>
-                </Viewbox>
-            </Template>
-
-            <Template x:Key="SchoolIcon.clear">
-                <Viewbox>
-                    <Canvas Width="48" Height="48">
-                        <Path Classes="Line" Data="M8 8H40V40H8ZM17 17L31 31M31 17L17 31" />
-                    </Canvas>
-                </Viewbox>
-            </Template>
-
-            <Template x:Key="SchoolIcon.backpack-move">
-                <Viewbox>
-                    <Canvas Width="48" Height="48">
-                        <Path Classes="Line" Data="M24 42H10A4 4 0 0 1 6 38V22A12 12 0 0 1 30 22M13 11V9A5 5 0 0 1 23 9V11M6 28H22M26 34H43M36 27L43 34L36 41" />
-                    </Canvas>
-                </Viewbox>
-            </Template>
-
             <Template x:Key="SchoolIcon.scales-add">
                 <Viewbox>
                     <Canvas Width="48" Height="48">
-                        <Path Classes="Line" Data="M22 7V38M13 41H25M8 12H36M8 12L3 25H13ZM3 25A5 5 0 0 0 13 25M36 12L32 22M36 12L40 22M37 28V42M30 35H44" />
+                        <Canvas Width="48" Height="48" RenderTransform="scale(0.84)" RenderTransformOrigin="0,0">
+                            <Path Classes="Outer" Data="M24 8V40" />
+                            <Path Classes="Outer Thin" Data="M9.5 14L4 28H15ZM38.5 14L33 28H44Z" />
+                            <Path Classes="Outer" Data="M9.5 14H38.5" />
+                            <Path Classes="Ink" Fill="#F6C445" Data="M3 28H16A6.5 6.5 0 0 1 3 28Z" />
+                            <Path Classes="Ink" Fill="#7DD2F0" Data="M32 28H45A6.5 6.5 0 0 1 32 28Z" />
+                            <Path Classes="Ink" Fill="#D79B5B" Data="M20.5 9A3.5 3.5 0 1 1 27.5 9A3.5 3.5 0 1 1 20.5 9Z" />
+                            <Path Classes="Ink" Fill="#D79B5B" Data="M15 42.5A9 6 0 0 1 33 42.5Z" />
+                        </Canvas>
+                        <Path Classes="Ink" Fill="#4C9F70" Data="M27.7 37A9.3 9.3 0 1 1 46.3 37A9.3 9.3 0 1 1 27.7 37Z" />
+                        <Path Classes="Chalk" Data="M37 32.5V41.5M32.5 37H41.5" />
                     </Canvas>
                 </Viewbox>
             </Template>
-
+            <Template x:Key="SchoolIcon.backpack-move">
+                <Viewbox>
+                    <Canvas Width="48" Height="48">
+                        <Canvas Width="48" Height="48" RenderTransform="scale(0.84)" RenderTransformOrigin="0,0">
+                            <Path Classes="Outer" Data="M18.5 11V9.5A5.5 5.5 0 0 1 29.5 9.5V11" />
+                            <Path Classes="Ink" Fill="#2F6DB0" Data="M10 27H7.5A2.5 2.5 0 0 0 5 29.5V36A2.5 2.5 0 0 0 7.5 38.5H10ZM38 27H40.5A2.5 2.5 0 0 1 43 29.5V36A2.5 2.5 0 0 1 40.5 38.5H38Z" />
+                            <Path Classes="Ink" Fill="#4A90D9" Data="M10 23A14 13 0 0 1 38 23V39A4 4 0 0 1 34 43H14A4 4 0 0 1 10 39Z" />
+                            <Path Classes="Ink" Data="M19 18.5H29" />
+                            <Path Classes="Ink" Fill="#F6C445" Data="M18 26H30A2.5 2.5 0 0 1 32.5 28.5V35.5A2.5 2.5 0 0 1 30 38H18A2.5 2.5 0 0 1 15.5 35.5V28.5A2.5 2.5 0 0 1 18 26Z" />
+                            <Path Classes="Ink" Data="M15.5 31H32.5M24 31V33.5" />
+                        </Canvas>
+                        <Path Classes="Ink" Fill="#F6C445" Data="M27.7 37A9.3 9.3 0 1 1 46.3 37A9.3 9.3 0 1 1 27.7 37Z" />
+                        <Path Classes="Ink Thin" Data="M32.5 37H41.5M38 33.5L41.5 37L38 40.5" />
+                    </Canvas>
+                </Viewbox>
+            </Template>
+            <Template x:Key="SchoolIcon.archive-box-save">
+                <Viewbox>
+                    <Canvas Width="48" Height="48">
+                        <Canvas Width="48" Height="48" RenderTransform="scale(0.84)" RenderTransformOrigin="0,0">
+                            <Path Classes="Ink" Fill="#EBC48F" Data="M8 19H40V40A2.5 2.5 0 0 1 37.5 42.5H10.5A2.5 2.5 0 0 1 8 40Z" />
+                            <Path Classes="Ink" Fill="#D79B5B" Data="M6 9H42A2 2 0 0 1 44 11V17.5A2 2 0 0 1 42 19.5H6A2 2 0 0 1 4 17.5V11A2 2 0 0 1 6 9Z" />
+                            <Path Classes="Ink" Fill="#FFFDF6" Data="M17 25H31A1 1 0 0 1 32 26V34A1 1 0 0 1 31 35H17A1 1 0 0 1 16 34V26A1 1 0 0 1 17 25Z" />
+                            <Path Classes="RedPen" Data="M20.5 30H27.5" />
+                        </Canvas>
+                        <Path Classes="Ink" Fill="#4C9F70" Data="M27.7 37A9.3 9.3 0 1 1 46.3 37A9.3 9.3 0 1 1 27.7 37Z" />
+                        <Path Classes="Chalk" Data="M37 32.5V41.5M33.5 38L37 41.5L40.5 38" />
+                    </Canvas>
+                </Viewbox>
+            </Template>
+            <Template x:Key="SchoolIcon.bin">
+                <Viewbox>
+                    <Canvas Width="48" Height="48">
+                        <Path Classes="Ink" Data="M18 10V5.5H30V10" />
+                        <Path Classes="Ink" Fill="#E5484D" Data="M10 16H38L35.5 41A3 3 0 0 1 32.5 43.5H15.5A3 3 0 0 1 12.5 41Z" />
+                        <Path Classes="Ink" Fill="#E5484D" Data="M7 10H41A2 2 0 0 1 43 12V14.5A2 2 0 0 1 41 16.5H7A2 2 0 0 1 5 14.5V12A2 2 0 0 1 7 10Z" />
+                        <Path Classes="Chalk" Data="M20 23L21 36M28 23L27 36" />
+                    </Canvas>
+                </Viewbox>
+            </Template>
+            <Template x:Key="SchoolIcon.clipboard">
+                <Viewbox>
+                    <Canvas Width="48" Height="48">
+                        <Path Classes="Ink" Fill="#D79B5B" Data="M10 7H38A3 3 0 0 1 41 10V41A3 3 0 0 1 38 44H10A3 3 0 0 1 7 41V10A3 3 0 0 1 10 7Z" />
+                        <Path Classes="Ink" Fill="#FFFDF6" Data="M13.5 12H34.5A1 1 0 0 1 35.5 13V38A1 1 0 0 1 34.5 39H13.5A1 1 0 0 1 12.5 38V13A1 1 0 0 1 13.5 12Z" />
+                        <Path Classes="Ink" Fill="#7DD2F0" Data="M18 4H30A2 2 0 0 1 32 6V11A2 2 0 0 1 30 13H18A2 2 0 0 1 16 11V6A2 2 0 0 1 18 4Z" />
+                        <Path Classes="Ink Thin" Data="M17 20H31M17 26.5H31M17 33H25" />
+                    </Canvas>
+                </Viewbox>
+            </Template>
+            <Template x:Key="SchoolIcon.checklist">
+                <Viewbox>
+                    <Canvas Width="48" Height="48">
+                        <Path Classes="Ink" Fill="#FFFDF6" Data="M10 4.5H38A3 3 0 0 1 41 7.5V40.5A3 3 0 0 1 38 43.5H10A3 3 0 0 1 7 40.5V7.5A3 3 0 0 1 10 4.5Z" />
+                        <Path Classes="Check" Data="M12.5 15L16 18.5L22 11.5M12.5 32L16 35.5L22 28.5" />
+                        <Path Classes="Ink Thin" Data="M27 15.5H35M27 32.5H35" />
+                    </Canvas>
+                </Viewbox>
+            </Template>
+            <Template x:Key="SchoolIcon.eraser">
+                <Viewbox>
+                    <Canvas Width="48" Height="48">
+                        <Path Classes="Ink" Data="M22 43H43" />
+                        <Path Classes="Ink" Fill="#F29CA3" Data="M5 31L18 18L31 31L21.5 40.5A3.5 3.5 0 0 1 16.5 40.5L5 31Z" />
+                        <Path Classes="Ink" Fill="#7DD2F0" Data="M18 18L29 7A3 3 0 0 1 33.5 7L42 15.5A3 3 0 0 1 42 20L31 31Z" />
+                    </Canvas>
+                </Viewbox>
+            </Template>
             <Template x:Key="SchoolIcon.sheets">
                 <Viewbox>
                     <Canvas Width="48" Height="48">
-                        <Path Classes="Line" Data="M16 14H41V43H16ZM10 34H7V5H32V8M22 23H35M22 30H35" />
+                        <Path Classes="Ink" Fill="#7DD2F0" Data="M7.5 4.5H29.5A2.5 2.5 0 0 1 32 7V35A2.5 2.5 0 0 1 29.5 37.5H7.5A2.5 2.5 0 0 1 5 35V7A2.5 2.5 0 0 1 7.5 4.5Z" />
+                        <Path Classes="Ink" Fill="#FFFDF6" Data="M16 13H34L43 22V41A2.5 2.5 0 0 1 40.5 43.5H16A2.5 2.5 0 0 1 13.5 41V15.5A2.5 2.5 0 0 1 16 13Z" />
+                        <Path Classes="Ink" Fill="#7DD2F0" Data="M34 13V22H43" />
+                        <Path Classes="Ink Thin" Data="M20 28.5H36M20 35H31" />
                     </Canvas>
                 </Viewbox>
             </Template>
-
             <Template x:Key="SchoolIcon.magic-pencil">
                 <Viewbox>
                     <Canvas Width="48" Height="48">
-                        <Path Classes="Line" Data="M7 41L10 31L33 8L40 15L17 38ZM28 13L35 20M10 31L17 38M12 5V13M8 9H16M40 28V36M36 32H44" />
+                        <Path Classes="Ink" Fill="#F6C445" Data="M12.5 28L31 9.5L39.5 18L21 36.5Z" />
+                        <Path Classes="Ink" Fill="#FFFDF6" Data="M12.5 28L21 36.5L7 42Z" />
+                        <Path Classes="Ink" Fill="#F29CA3" Data="M31 9.5L34 6.5A3 3 0 0 1 38 6.5L42.5 11A3 3 0 0 1 42.5 15L39.5 18Z" />
+                        <Path Classes="Ink Thin" Fill="#E5484D" Data="M12 4L14 9L19 11L14 13L12 18L10 13L5 11L10 9Z" />
+                        <Path Classes="Ink Thin" Fill="#E5484D" Data="M37 28L38.7 32.3L43 34L38.7 35.7L37 40L35.3 35.7L31 34L35.3 32.3Z" />
                     </Canvas>
                 </Viewbox>
             </Template>
-
             <Template x:Key="SchoolIcon.arrow">
                 <Viewbox>
                     <Canvas Width="48" Height="48">
-                        <Path Classes="Line" Data="M6 24H41M28 11L41 24L28 37" />
+                        <Path Classes="Ink" Fill="#F6C445" Data="M5 18H25V8.5L43.5 24L25 39.5V30H5Z" />
                     </Canvas>
                 </Viewbox>
             </Template>
-
-            <Template x:Key="SchoolIcon.archive-box-line">
-                <Viewbox>
-                    <Canvas Width="48" Height="48">
-                        <Path Classes="Line" Data="M8 19V41H40V19M4 8H44V19H4ZM17 27H31" />
-                    </Canvas>
-                </Viewbox>
-            </Template>
-
-            <Template x:Key="SchoolIcon.save">
-                <Viewbox>
-                    <Canvas Width="48" Height="48">
-                        <Path Classes="Line" Data="M8 27V41H40V27M24 5V30M14 21L24 31L34 21" />
-                    </Canvas>
-                </Viewbox>
-            </Template>
-
             <Template x:Key="SchoolIcon.folder">
                 <Viewbox>
                     <Canvas Width="48" Height="48">
-                        <Path Classes="Line" Data="M5 39V9H18L22 14H39V20M5 39L12 20H45L38 39Z" />
+                        <Path Classes="Ink" Fill="#D79B5B" Data="M5 39V11A2.5 2.5 0 0 1 7.5 8.5H18L22 13.5H37.5A2.5 2.5 0 0 1 40 16V21" />
+                        <Path Classes="Ink" Fill="#FFFDF6" Data="M13 24V17.5H35V24" />
+                        <Path Classes="Ink" Fill="#F6C445" Data="M5 40L11 22H45.5L39.5 40Z" />
                     </Canvas>
                 </Viewbox>
             </Template>
-
-            <Template x:Key="SchoolIcon.book-line">
+            <Template x:Key="SchoolIcon.chevron-down">
                 <Viewbox>
                     <Canvas Width="48" Height="48">
-                        <Path Classes="Line" Data="M37 22V40H11A4 4 0 0 1 7 36V10A4 4 0 0 1 11 6H37V22M7 36A4 4 0 0 1 11 32H37M14 13H29" />
+                        <Path Classes="Outer" Data="M12 18L24 30L36 18" />
                     </Canvas>
                 </Viewbox>
             </Template>
-
-            <Template x:Key="SchoolIcon.blackboard-line">
+            <Template x:Key="SchoolIcon.chevron-right">
                 <Viewbox>
                     <Canvas Width="48" Height="48">
-                        <Path Classes="Line" Data="M5 7H43V33H5ZM12 33L9 42M36 33L39 42M13 25L17.5 14L22 25M14.5 21.5H20.5M28 17H36M28 24H34" />
+                        <Path Classes="Outer" Data="M18 12L30 24L18 36" />
                     </Canvas>
                 </Viewbox>
             </Template>
-
-            <Template x:Key="SchoolIcon.backpack-line">
+            <Template x:Key="SchoolIcon.more">
                 <Viewbox>
                     <Canvas Width="48" Height="48">
-                        <Path Classes="Line" Data="M10 23A14 13 0 0 1 38 23V38A4 4 0 0 1 34 42H14A4 4 0 0 1 10 38ZM19 10V9A5 5 0 0 1 29 9V10M10 28H38M24 28V33" />
+                        <Path Classes="Outer Thin" Fill="#7DD2F0" Data="M2.5 24A5.5 5.5 0 1 1 13.5 24A5.5 5.5 0 1 1 2.5 24Z" />
+                        <Path Classes="Outer Thin" Fill="#7DD2F0" Data="M18.5 24A5.5 5.5 0 1 1 29.5 24A5.5 5.5 0 1 1 18.5 24Z" />
+                        <Path Classes="Outer Thin" Fill="#7DD2F0" Data="M34.5 24A5.5 5.5 0 1 1 45.5 24A5.5 5.5 0 1 1 34.5 24Z" />
                     </Canvas>
                 </Viewbox>
             </Template>
-
-            <Template x:Key="SchoolIcon.scales-line">
+            <Template x:Key="SchoolIcon.teacher-notebook">
                 <Viewbox>
                     <Canvas Width="48" Height="48">
-                        <Path Classes="Line" Data="M24 7V41M15 41H33M9 12H39M9 12L4 26H14ZM4 26A5 5 0 0 0 14 26M39 12L34 26H44ZM34 26A5 5 0 0 0 44 26" />
+                        <Path Classes="Outer Fine" Fill="#E5484D" Data="M37 9H44V15H37Z" />
+                        <Path Classes="Outer Fine" Fill="#F6C445" Data="M37 18H44V24H37Z" />
+                        <Path Classes="Outer Fine" Fill="#4C9F70" Data="M37 27H44V33H37Z" />
+                        <Path Classes="Outer Fine" Fill="#FFFDF6" Data="M14 5H38A2 2 0 0 1 40 7V39A2 2 0 0 1 38 41H14Z" />
+                        <Path Classes="Outer Fine" Fill="#E5484D" Data="M18 40V46.5L20.5 44.5L23 46.5V40" />
+                        <Path Classes="Outer Fine" Fill="#2F5D9B" Data="M8 3H33A2.5 2.5 0 0 1 35.5 5.5V39.5A2.5 2.5 0 0 1 33 42H8A3 3 0 0 1 5 39V6A3 3 0 0 1 8 3Z" />
+                        <Path Classes="Ink Fine" Data="M11 3V42" />
+                        <Path Classes="Ink Fine" Fill="#FFFDF6" Data="M16.5 9H30A1.5 1.5 0 0 1 31.5 10.5V27.5A1.5 1.5 0 0 1 30 29H16.5A1.5 1.5 0 0 1 15 27.5V10.5A1.5 1.5 0 0 1 16.5 9Z" />
+                        <Path Classes="Ink Fine" Fill="#E5484D" Data="M23.2 15.5C20 13.5 18 16 18.3 19C18.6 22.5 21 25.5 23.2 24.2C25.4 25.5 27.9 22.5 28.2 19C28.5 16 26.5 13.5 23.2 15.5Z" />
+                        <Path Classes="Ink Fine" Data="M23.2 15.5C23.2 13.5 24 12.3 25.5 11.8" />
                     </Canvas>
                 </Viewbox>
             </Template>
@@ -270,10 +316,7 @@
             <Setter Property="Stroke" Value="#1E2A3A" />
         </Style>
         <Style Selector="^ Path.Outer">
-            <Setter Property="Stroke" Value="{DynamicResource SchoolIconOuterInk}" />
-        </Style>
-        <Style Selector="^ Path.Thin">
-            <Setter Property="StrokeThickness" Value="2" />
+            <Setter Property="Stroke" Value="{Binding $self.(IconOptions.Fill)}" />
         </Style>
         <Style Selector="^ Path.Chalk">
             <Setter Property="Stroke" Value="White" />
@@ -283,9 +326,15 @@
             <Setter Property="Stroke" Value="#E5484D" />
             <Setter Property="StrokeThickness" Value="3" />
         </Style>
-        <Style Selector="^ Path.Line">
-            <Setter Property="Stroke" Value="{Binding $self.(IconOptions.Fill)}" />
-            <Setter Property="StrokeThickness" Value="3.2" />
+        <Style Selector="^ Path.Check">
+            <Setter Property="Stroke" Value="#4C9F70" />
+            <Setter Property="StrokeThickness" Value="3" />
+        </Style>
+        <Style Selector="^ Path.Thin">
+            <Setter Property="StrokeThickness" Value="2" />
+        </Style>
+        <Style Selector="^ Path.Fine">
+            <Setter Property="StrokeThickness" Value="1.4" />
         </Style>
     </Style>
 </Styles>
