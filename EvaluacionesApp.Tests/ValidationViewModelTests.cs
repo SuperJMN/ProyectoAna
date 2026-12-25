@@ -321,28 +321,6 @@ public sealed class ValidationViewModelTests
     }
 
     [Fact]
-    public async Task CriteriaViewModel_reports_error_when_selected_criterion_is_invalid()
-    {
-        using var store = RecordingSchoolStore.FromDomain(CreateRoot());
-        using var viewModel = new CriteriaViewModel(
-            store,
-            new ConfirmingDialog(),
-            new NullNotificationService(),
-            ImmediateScheduler.Instance,
-            TimeSpan.Zero,
-            TimeSpan.Zero);
-
-        viewModel.SelectedNode = Assert.Single(viewModel.Criteria);
-        viewModel.SelectedNode!.Criterion.Name = "";
-        viewModel.SelectedNode.Criterion.Weight = -1m;
-        await viewModel.Save.Execute();
-
-        Assert.False(viewModel.SelectedCriterionNameValid);
-        Assert.False(viewModel.SelectedCriterionWeightValid);
-        Assert.True(viewModel.HasErrors);
-    }
-
-    [Fact]
     public async Task CriteriaViewModel_shows_root_criterion_after_add()
     {
         using var store = RecordingSchoolStore.FromDomain(CreateRootWithoutCriteria());
@@ -363,7 +341,7 @@ public sealed class ValidationViewModelTests
     }
 
     [Fact]
-    public async Task CriteriaViewModel_selects_root_criterion_after_add()
+    public async Task CriteriaViewModel_starts_editing_root_criterion_after_add()
     {
         using var store = RecordingSchoolStore.FromDomain(CreateRootWithTwoCriteria());
         using var viewModel = new CriteriaViewModel(
@@ -373,18 +351,15 @@ public sealed class ValidationViewModelTests
             ImmediateScheduler.Instance,
             TimeSpan.Zero,
             TimeSpan.Zero);
-        var initialRoot = viewModel.Criteria.Single(node => node.Criterion.Id == "criterion-1");
-        viewModel.SelectedNode = initialRoot;
 
         await viewModel.AddRootCriterion.Execute();
 
         var created = viewModel.SelectedCourse!.Criteria.Single(criterion => criterion.Name == "Criterio 3");
-        Assert.NotNull(viewModel.SelectedNode);
-        Assert.Same(created, viewModel.SelectedNode!.Criterion);
+        Assert.Same(created, viewModel.Rows.OfType<CriterionRow>().Single(row => row.StartsEditing).Criterion);
     }
 
     [Fact]
-    public void CriteriaViewModel_exposes_no_selection_state_for_empty_criteria()
+    public void CriteriaViewModel_has_no_rows_for_empty_criteria()
     {
         using var store = RecordingSchoolStore.FromDomain(CreateRootWithoutCriteria());
         using var viewModel = new CriteriaViewModel(
@@ -398,11 +373,7 @@ public sealed class ValidationViewModelTests
         Assert.True(viewModel.HasNoCriteriaForSelectedTerm);
         Assert.True(viewModel.ShowAddRootCriterionAction);
         Assert.False(viewModel.ShowCopyCriteriaAction);
-        Assert.False(viewModel.HasSelectedCriterion);
-        Assert.False(viewModel.ShowAddChildCriterionAction);
-        Assert.False(viewModel.SelectedCriterionCanBeDeleted);
-        Assert.False(viewModel.ShowDeleteCriterionAction);
-        Assert.False(viewModel.SelectedCriterionHasChildren);
+        Assert.Empty(viewModel.Rows);
     }
 
     [Fact]
@@ -465,7 +436,7 @@ public sealed class ValidationViewModelTests
     }
 
     [Fact]
-    public async Task CriteriaViewModel_selects_child_after_adding_it_to_selected_parent()
+    public async Task CriteriaViewModel_starts_editing_child_that_can_be_deleted_unlike_its_parent()
     {
         using var store = RecordingSchoolStore.FromDomain(CreateRoot());
         using var viewModel = new CriteriaViewModel(
@@ -476,23 +447,22 @@ public sealed class ValidationViewModelTests
             TimeSpan.Zero,
             TimeSpan.Zero);
 
-        viewModel.SelectedNode = Assert.Single(viewModel.Criteria);
-
-        await viewModel.AddChildCriterion.Execute();
+        await viewModel.Rows.OfType<CriterionRow>().Single().AddChild.Execute();
 
         var parent = Assert.Single(viewModel.SelectedCourse!.Criteria);
         var child = Assert.Single(parent.Children);
-        Assert.Same(child, viewModel.SelectedNode!.Criterion);
-        Assert.True(viewModel.HasSelectedCriterion);
-        Assert.True(viewModel.ShowAddChildCriterionAction);
-        Assert.False(viewModel.SelectedCriterionHasChildren);
-        Assert.True(viewModel.SelectedCriterionCanBeDeleted);
-        Assert.True(viewModel.ShowDeleteCriterionAction);
-        Assert.True(await viewModel.DeleteCriterion.CanExecute.FirstAsync());
+        var row = viewModel.Rows.OfType<CriterionRow>().Single(row => row.StartsEditing);
+        Assert.Same(child, row.Criterion);
+        Assert.True(await row.Delete.CanExecute.FirstAsync());
+        Assert.False(await viewModel.Rows.OfType<CriterionRow>().First().Delete.CanExecute.FirstAsync());
+
+        await row.Delete.Execute();
+
+        Assert.Empty(parent.Children);
     }
 
     [Fact]
-    public async Task CriteriaViewModel_adds_child_to_context_node_and_selects_new_child()
+    public async Task CriteriaViewModel_adds_child_to_the_row_that_asks_for_it()
     {
         using var store = RecordingSchoolStore.FromDomain(CreateRootWithTwoCriteria());
         using var viewModel = new CriteriaViewModel(
@@ -502,39 +472,15 @@ public sealed class ValidationViewModelTests
             ImmediateScheduler.Instance,
             TimeSpan.Zero,
             TimeSpan.Zero);
-        var firstRoot = viewModel.Criteria.Single(node => node.Criterion.Id == "criterion-1");
-        var secondRoot = viewModel.Criteria.Single(node => node.Criterion.Id == "criterion-2");
-        viewModel.SelectedNode = firstRoot;
+        var firstRoot = viewModel.Rows.OfType<CriterionRow>().Single(row => row.Criterion.Id == "criterion-1");
+        var secondRoot = viewModel.Rows.OfType<CriterionRow>().Single(row => row.Criterion.Id == "criterion-2");
 
-        await viewModel.AddChildCriterionToNode.Execute(secondRoot);
+        await secondRoot.AddChild.Execute();
 
         Assert.Empty(firstRoot.Criterion.Children);
         var created = Assert.Single(secondRoot.Criterion.Children);
         Assert.Equal("Subcriterio 1", created.Name);
-        Assert.NotNull(viewModel.SelectedNode);
-        Assert.Same(created, viewModel.SelectedNode!.Criterion);
-    }
-
-    [Fact]
-    public void CriteriaViewModel_exposes_action_hierarchy_for_selected_leaf_criterion()
-    {
-        using var store = RecordingSchoolStore.FromDomain(CreateRootWithTwoTerms());
-        using var viewModel = new CriteriaViewModel(
-            store,
-            new ConfirmingDialog(),
-            new NullNotificationService(),
-            ImmediateScheduler.Instance,
-            TimeSpan.Zero,
-            TimeSpan.Zero);
-
-        viewModel.SelectedNode = Assert.Single(viewModel.Criteria);
-
-        Assert.False(viewModel.HasNoCriteriaForSelectedTerm);
-        Assert.True(viewModel.ShowAddRootCriterionAction);
-        Assert.True(viewModel.ShowCopyCriteriaAction);
-        Assert.True(viewModel.ShowAddChildCriterionAction);
-        Assert.True(viewModel.SelectedCriterionCanBeDeleted);
-        Assert.True(viewModel.ShowDeleteCriterionAction);
+        Assert.Same(created, viewModel.Rows.OfType<CriterionRow>().Single(row => row.StartsEditing).Criterion);
     }
 
     [Fact]
@@ -550,10 +496,9 @@ public sealed class ValidationViewModelTests
             TimeSpan.Zero,
             TimeSpan.Zero);
 
-        viewModel.SelectedNode = Assert.Single(viewModel.Criteria);
         var initialSaveCount = store.SaveCount;
 
-        await viewModel.AddChildCriterion.Execute();
+        await viewModel.Rows.OfType<CriterionRow>().Single().AddChild.Execute();
 
         var parent = Assert.Single(viewModel.SelectedCourse!.Criteria);
         Assert.Single(parent.Children);
@@ -577,10 +522,9 @@ public sealed class ValidationViewModelTests
             TimeSpan.Zero,
             TimeSpan.Zero);
 
-        viewModel.SelectedNode = Assert.Single(viewModel.Criteria);
         var initialSaveCount = store.SaveCount;
 
-        await viewModel.AddChildCriterion.Execute();
+        await viewModel.Rows.OfType<CriterionRow>().Single().AddChild.Execute();
 
         var parent = Assert.Single(viewModel.SelectedCourse!.Criteria);
         Assert.Empty(parent.Children);
@@ -604,9 +548,7 @@ public sealed class ValidationViewModelTests
             TimeSpan.Zero,
             TimeSpan.Zero);
 
-        viewModel.SelectedNode = Assert.Single(viewModel.Criteria);
-
-        await viewModel.AddChildCriterion.Execute();
+        await viewModel.Rows.OfType<CriterionRow>().Single().AddChild.Execute();
 
         var parent = Assert.Single(viewModel.SelectedCourse!.Criteria);
         var child = Assert.Single(parent.Children);

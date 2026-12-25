@@ -8,38 +8,50 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 
-namespace EvaluacionesApp.Desktop.Features.Grades;
+namespace EvaluacionesApp.Desktop.Controls;
 
 /// <summary>
-/// Recorre con Intro y el tabulador las casillas visibles de un control. Tras la última ejecuta
-/// <see cref="NextCommandProperty"/> y sigue por la primera casilla del elemento siguiente.
-/// Con Mayús retrocede.
+/// Recorre con Intro las casillas visibles de un control. Con <see cref="NextCommandProperty"/> también
+/// con el tabulador y, tras la última, ejecuta el comando y sigue por la primera casilla del elemento
+/// siguiente. Con Mayús retrocede.
 /// </summary>
-public static class ScoreEntryNavigation
+public static class EntryNavigation
 {
     public static readonly AttachedProperty<ICommand?> NextCommandProperty =
-        AvaloniaProperty.RegisterAttached<Control, ICommand?>("NextCommand", typeof(ScoreEntryNavigation));
+        AvaloniaProperty.RegisterAttached<Control, ICommand?>("NextCommand", typeof(EntryNavigation));
+
+    /// <summary>Activa el recorrido con Intro sin necesidad de <see cref="NextCommandProperty"/>.</summary>
+    public static readonly AttachedProperty<bool> IsEnabledProperty =
+        AvaloniaProperty.RegisterAttached<Control, bool>("IsEnabled", typeof(EntryNavigation));
 
     private const string InvalidClass = "invalid";
 
-    static ScoreEntryNavigation()
+    static EntryNavigation()
     {
-        NextCommandProperty.Changed.AddClassHandler<Control>((control, _) =>
-        {
-            // En fase de túnel, para adelantarse al árbol, que usa Intro para plegar los grupos.
-            control.RemoveHandler(InputElement.KeyDownEvent, OnKeyDown);
-            control.AddHandler(InputElement.KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
-        });
+        NextCommandProperty.Changed.AddClassHandler<Control>((control, _) => Attach(control));
+        IsEnabledProperty.Changed.AddClassHandler<Control>((control, _) => Attach(control));
     }
+
+    public static bool GetIsEnabled(Control control) => control.GetValue(IsEnabledProperty);
+
+    public static void SetIsEnabled(Control control, bool value) => control.SetValue(IsEnabledProperty, value);
 
     public static ICommand? GetNextCommand(Control control) => control.GetValue(NextCommandProperty);
 
     public static void SetNextCommand(Control control, ICommand? value) => control.SetValue(NextCommandProperty, value);
 
+    static void Attach(Control control)
+    {
+        // En fase de túnel, para adelantarse al árbol, que usa Intro para plegar los grupos.
+        control.RemoveHandler(InputElement.KeyDownEvent, OnKeyDown);
+        control.AddHandler(InputElement.KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
+    }
+
     static void OnKeyDown(object? sender, KeyEventArgs e)
     {
         if (sender is not Control container
             || e.Key is not (Key.Enter or Key.Tab)
+            || (e.Key == Key.Tab && !container.IsSet(NextCommandProperty))
             || e.KeyModifiers is not (KeyModifiers.None or KeyModifiers.Shift)
             || (e.Source as Visual)?.FindAncestorOfType<TextBox>(includeSelf: true) is not { } current)
         {

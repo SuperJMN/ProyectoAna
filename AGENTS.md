@@ -6,6 +6,7 @@
 - La composición se hace en `CompositionRoot.CreateAsync()`: carga el JSON de persistencia, crea `DynamicRoot` y registra `IDynamicSchoolStore`.
 - `DynamicSchoolStore` es estado en memoria + guardado; `PersistenceService` concentra el I/O JSON.
 - La vista de notas usa selector de curso, clase y trimestre. La lista de alumnos se muestra en tabla y el detalle de criterios en árbol.
+- Los criterios se editan en una tabla con sangría (`CriteriaViewModel.Rows`): cada `CriterionRow` valida lo escrito y solo pasa al criterio valores válidos; `CriterionGroupRow` cierra cada grupo con su suma.
 
 ## Modelo de Dominio
 
