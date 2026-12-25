@@ -82,12 +82,18 @@
                 <TreeDataTemplate ItemsSource="{Binding Children}">
                   <WrapGrid ColumnSpacing="8"
                             RowSpacing="8">
-                    <TextBlock Text="{Binding Name}"
-                               TextWrapping="Wrap"
+                    <TextBlock TextWrapping="Wrap"
                                VerticalAlignment="Center"
                                WrapGrid.PreferredWidth="*"
                                WrapGrid.WrapMinWidth="120"
-                               WrapGrid.FillWidth="*"/>
+                               WrapGrid.FillWidth="*">
+                      <TextBlock.Text>
+                        <MultiBinding StringFormat="{}{0} ({1:0.## %})">
+                          <Binding Path="Name"/>
+                          <Binding Path="Criterion.Weight"/>
+                        </MultiBinding>
+                      </TextBlock.Text>
+                    </TextBlock>
                     <EnhancedButton Content="Añadir subcriterio"
                                     Icon="{Icon mdi-file-tree-outline}"
                                     Classes="Secondary"
@@ -141,17 +147,26 @@
                        Text="{Binding SelectedNode.Criterion.Name}"
                        BootstrapGridPanel.Col="12"
                        BootstrapGridPanel.ColMd="10"/>
-              <TextBlock Text="Peso:"
+              <TextBlock Text="Peso (%):"
                          VerticalAlignment="Center"
                          BootstrapGridPanel.Col="12"
                          BootstrapGridPanel.ColMd="2"/>
               <TextBox x:Name="WeightTextBox"
                        TextInputOptions.ContentType="Number"
                        TextInputOptions.ReturnKeyType="Done"
-                       Text="{Binding SelectedNode.Criterion.Weight}"
+                       Text="{Binding SelectedWeightText}"
                        BootstrapGridPanel.Col="12"
                        BootstrapGridPanel.ColMd="10"/>
             </BootstrapGridPanel>
+            <TextBlock Text="{Binding WeightSummary}"
+                       TextWrapping="Wrap"/>
+            <EnhancedButton Content="Ajustar al 100 %"
+                            Icon="{Icon mdi-scale-balance}"
+                            Classes="Secondary"
+                            HorizontalAlignment="Left"
+                            ToolTip.Tip="Reparte el 100 % conservando las proporciones actuales"
+                            Command="{Binding AdjustWeights}"
+                            IsVisible="{Binding CanAdjustWeights}"/>
             <TextBlock Text="No se permite borrar un criterio con subcriterios."
                        TextWrapping="Wrap"
                        IsVisible="{Binding SelectedCriterionHasChildren}"/>

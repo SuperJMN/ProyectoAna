@@ -14,6 +14,7 @@
 - `Assessment` no tiene `Term`: una nota se identifica por `StudentId + CriterionId`. Para separar trimestres, los criterios de cada trimestre deben tener IDs distintos.
 - Los criterios forman un árbol. Las notas se editan solo en hojas; los padres muestran agregados calculados desde sus hijos.
 - Los pesos de criterios se interpretan como no negativos y se normalizan al calcular totales.
+- Los pesos se guardan como fracción (0 a 1) y se editan como porcentaje. Los hermanos de un mismo trimestre no pueden superar el 100 % (`CriterionWeights`); sumar menos se permite con aviso. Los datos antiguos que lo superan no se modifican solos: se avisa y se ofrece ajustarlos.
 
 ## Persistencia
 

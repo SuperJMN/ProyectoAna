@@ -41,6 +41,10 @@ public partial class CriteriaViewModel : ReactiveValidationObject, IDisposable
     [Reactive] private int selectedTerm = 1;
     private bool selectedCriterionNameValid = true;
     private bool selectedCriterionWeightValid = true;
+    private string selectedWeightText = string.Empty;
+    private string? selectedWeightError;
+    private decimal weightBeforeEditing;
+    private bool isApplyingWeightText;
 
     public CriteriaViewModel(
         IDynamicSchoolStore store,
@@ -191,8 +195,25 @@ public partial class CriteriaViewModel : ReactiveValidationObject, IDisposable
         DeleteCriterion = ReactiveCommand.CreateFromTask(DoDeleteCriterion, canDeleteCriterion);
         this.ValidationRule(x => x.SelectedCriterionNameValid, isValid => isValid, "El nombre del criterio no puede estar vacio");
         this.ValidationRule(x => x.SelectedCriterionWeightValid, isValid => isValid, "El peso del criterio no puede ser negativo");
+        this.ValidationRule(
+            x => x.SelectedWeightText,
+            this.WhenAnyValue(x => x.SelectedWeightError),
+            error => error == null,
+            error => error ?? string.Empty);
         ObserveSelectedCriterionChanges()
             .Subscribe(UpdateSelectedCriterionValidation)
+            .DisposeWith(anchors);
+        this.WhenAnyValue(x => x.SelectedNode)
+            .Select(node => node == null
+                ? Observable.Return(Unit.Default)
+                : node.Criterion.WhenAnyValue(x => x.Weight).Select(_ => Unit.Default))
+            .Switch()
+            .Where(_ => !isApplyingWeightText)
+            .Subscribe(_ => ShowSelectedWeight())
+            .DisposeWith(anchors);
+        AdjustWeights = ReactiveCommand.CreateFromTask(DoAdjustWeights, this.WhenAnyValue(x => x.CanAdjustWeights));
+        AdjustWeights.ThrownExceptions
+            .Subscribe(ex => _ = this.notifications.Show("No se pudieron guardar los criterios", ex.Message))
             .DisposeWith(anchors);
         Save = ReactiveCommand.CreateFromTask(ExecuteSave, ValidationContext.Valid);
         Save.ThrownExceptions
@@ -253,6 +274,69 @@ public partial class CriteriaViewModel : ReactiveValidationObject, IDisposable
     public ReactiveCommand<ScopedCriterionNode, Unit> AddChildCriterionToNode { get; }
     public ReactiveCommand<Unit, Unit> DeleteCriterion { get; }
     public ReactiveCommand<Unit, Unit> Save { get; }
+    public ReactiveCommand<Unit, Unit> AdjustWeights { get; }
+
+    /// <summary>
+    /// Peso del criterio seleccionado, en porcentaje. Solo llega al criterio si es válido;
+    /// si no, el criterio conserva el peso que tenía antes de empezar a escribir.
+    /// </summary>
+    public string SelectedWeightText
+    {
+        get => selectedWeightText;
+        set
+        {
+            var text = value ?? string.Empty;
+            if (text == selectedWeightText)
+            {
+                return;
+            }
+
+            this.RaiseAndSetIfChanged(ref selectedWeightText, text);
+            ApplySelectedWeightText();
+        }
+    }
+
+    public string? SelectedWeightError
+    {
+        get => selectedWeightError;
+        private set => this.RaiseAndSetIfChanged(ref selectedWeightError, value);
+    }
+
+    public string WeightSummary
+    {
+        get
+        {
+            var siblings = GetSelectedSiblings();
+            if (siblings.Count == 0)
+            {
+                return string.Empty;
+            }
+
+            var total = CriterionWeights.Total(siblings);
+            var parentName = SelectedNode!.Criterion.Parent?.Name;
+            var group = parentName == null ? "Los criterios raíz del trimestre" : $"Los subcriterios de «{parentName}»";
+            var sum = $"{group} suman {CriterionWeights.ToPercentText(total)} %";
+
+            if (CriterionWeights.IsWhole(total))
+            {
+                return $"{sum}.";
+            }
+
+            var difference = CriterionWeights.ToPercentText(Math.Abs(CriterionWeights.Whole - total));
+            return total > CriterionWeights.Whole
+                ? $"{sum}: sobra un {difference} %."
+                : $"{sum}: falta un {difference} %.";
+        }
+    }
+
+    public bool CanAdjustWeights
+    {
+        get
+        {
+            var siblings = GetSelectedSiblings();
+            return siblings.Count > 0 && !CriterionWeights.IsWhole(CriterionWeights.Total(siblings));
+        }
+    }
 
     public bool SelectedCriterionNameValid
     {
@@ -281,7 +365,7 @@ public partial class CriteriaViewModel : ReactiveValidationObject, IDisposable
         {
             Id = Guid.NewGuid().ToString(),
             Name = $"Criterio {idx}",
-            Weight = 1,
+            Weight = CriterionWeights.Remaining(SelectedCourse.FilterCriteriaTree(SelectedTerm)),
             ClassId = string.Empty,
             Term = SelectedTerm
         };
@@ -323,7 +407,7 @@ public partial class CriteriaViewModel : ReactiveValidationObject, IDisposable
         {
             Id = Guid.NewGuid().ToString(),
             Name = $"Subcriterio {idx}",
-            Weight = 1,
+            Weight = CriterionWeights.Remaining(parent.FilterChildren(SelectedTerm)),
             ClassId = string.IsNullOrWhiteSpace(parent.ClassId) ? string.Empty : parent.ClassId,
             Term = parent.Term ?? SelectedTerm
         };
@@ -403,12 +487,93 @@ public partial class CriteriaViewModel : ReactiveValidationObject, IDisposable
     private async Task ExecuteSave()
     {
         UpdateSelectedCriterionValidation(SelectedNode?.Criterion);
-        if (HasErrors)
+        // Un porcentaje rechazado no llega al criterio, así que no impide guardar el resto de cambios.
+        if (!SelectedCriterionNameValid || !SelectedCriterionWeightValid)
         {
             return;
         }
 
         await store.SaveAsync();
+    }
+
+    private async Task DoAdjustWeights()
+    {
+        CriterionWeights.AdjustToWhole(GetSelectedSiblings());
+        ShowSelectedWeight();
+        await ExecuteSave();
+    }
+
+    IReadOnlyList<DynamicCriterion> GetSelectedSiblings()
+    {
+        var criterion = SelectedNode?.Criterion;
+        if (criterion == null || SelectedCourse == null)
+        {
+            return [];
+        }
+
+        return (criterion.Parent?.FilterChildren(SelectedTerm) ?? SelectedCourse.FilterCriteriaTree(SelectedTerm)).ToList();
+    }
+
+    void ShowSelectedWeight()
+    {
+        var criterion = SelectedNode?.Criterion;
+        weightBeforeEditing = criterion?.Weight ?? 0m;
+        SelectedWeightError = null;
+        this.RaiseAndSetIfChanged(
+            ref selectedWeightText,
+            criterion == null ? string.Empty : CriterionWeights.ToPercentText(criterion.Weight),
+            nameof(SelectedWeightText));
+        RaiseWeightSummaryChanged();
+    }
+
+    void ApplySelectedWeightText()
+    {
+        var criterion = SelectedNode?.Criterion;
+        if (criterion == null)
+        {
+            return;
+        }
+
+        var error = ValidateWeightText(criterion, out var weight);
+
+        isApplyingWeightText = true;
+        try
+        {
+            criterion.Weight = error == null ? weight : weightBeforeEditing;
+        }
+        finally
+        {
+            isApplyingWeightText = false;
+        }
+
+        SelectedWeightError = error;
+        RaiseWeightSummaryChanged();
+    }
+
+    string? ValidateWeightText(DynamicCriterion criterion, out decimal weight)
+    {
+        if (!CriterionWeights.TryParsePercent(SelectedWeightText, out weight))
+        {
+            return "Escribe un porcentaje entre 0 y 100.";
+        }
+
+        if (weight < 0m)
+        {
+            return "El peso del criterio no puede ser negativo.";
+        }
+
+        // Si los datos guardados ya superan el 100 %, se permite bajar el peso poco a poco, pero nunca subirlo.
+        var remaining = CriterionWeights.Remaining(GetSelectedSiblings().Where(sibling => !ReferenceEquals(sibling, criterion)));
+        var maximum = Math.Max(remaining, Math.Min(weightBeforeEditing, CriterionWeights.Whole));
+        return weight <= maximum
+            ? null
+            : $"El total superaría el 100 %. El máximo para este criterio es {CriterionWeights.ToPercentText(maximum)} %.";
+    }
+
+    void RaiseWeightSummaryChanged()
+    {
+        this.RaisePropertyChanged(nameof(WeightSummary));
+        this.RaisePropertyChanged(nameof(CanAdjustWeights));
     }
 
     IObservable<DynamicCriterion?> ObserveSelectedCriterionChanges()
