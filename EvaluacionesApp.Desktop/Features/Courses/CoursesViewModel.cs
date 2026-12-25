@@ -10,10 +10,12 @@ using DynamicData;
 using DynamicData.Binding;
 using EvaluacionesApp.Desktop.Dynamic;
 using EvaluacionesApp.Desktop.Persistence;
+using EvaluacionesApp.Desktop.ViewModels;
 using ReactiveUI;
 using ReactiveUI.SourceGenerators;
 using ReactiveUI.Validation.Extensions;
 using ReactiveUI.Validation.Helpers;
+using Zafiro.Avalonia.Dialogs;
 using Zafiro.UI;
 using Zafiro.UI.Shell.Utils;
 
@@ -25,6 +27,7 @@ public partial class CoursesViewModel : ReactiveValidationObject, IDisposable
     private static readonly ReadOnlyObservableCollection<DynamicCourse> EmptyCourses = new(new ObservableCollection<DynamicCourse>());
 
     private readonly IDynamicSchoolStore store;
+    private readonly IDialog dialogService;
     private readonly INotificationService notifications;
     private readonly CompositeDisposable anchors = new();
     private DynamicRoot? root;
@@ -35,13 +38,16 @@ public partial class CoursesViewModel : ReactiveValidationObject, IDisposable
     [Reactive] private DynamicCourse? selectedCourse;
 
     public ReactiveCommand<Unit, Unit> AddCourse { get; }
+    public ReactiveCommand<Unit, Unit> DeleteCourse { get; }
     public ReactiveCommand<Unit, Unit> Save { get; }
 
-    public CoursesViewModel(IDynamicSchoolStore store, INotificationService notifications)
+    public CoursesViewModel(IDynamicSchoolStore store, IDialog dialogService, INotificationService notifications)
     {
         this.store = store;
+        this.dialogService = dialogService;
         this.notifications = notifications;
         AddCourse = ReactiveCommand.CreateFromTask(DoAddCourse);
+        DeleteCourse = ReactiveCommand.CreateFromTask(DoDeleteCourse, this.WhenAnyValue(x => x.SelectedCourse).Select(course => course != null));
         this.ValidationRule(ObserveSelectedCourseName(), "El nombre del curso no puede estar vacio");
         Save = ReactiveCommand.CreateFromTask(ExecuteSave, ValidationContext.Valid);
         Save.ThrownExceptions
@@ -84,6 +90,29 @@ public partial class CoursesViewModel : ReactiveValidationObject, IDisposable
         var idx = targetRoot.Courses.Count + 1;
         var course = targetRoot.AddCourse(new Course { Id = Guid.NewGuid().ToString(), Name = $"Curso {idx}" });
         SelectedCourse = course;
+        await ExecuteSave();
+    }
+
+    async Task DoDeleteCourse()
+    {
+        var course = SelectedCourse;
+        if (course == null)
+        {
+            return;
+        }
+
+        var confirmation = await dialogService.ShowConfirmation(
+            "Eliminar curso",
+            DeletionMessages.ForCourse(course),
+            "Sí, eliminar",
+            "Cancelar");
+        if (!confirmation.HasValue || !confirmation.Value)
+        {
+            return;
+        }
+
+        store.Root.RemoveCourse(course);
+        SelectedCourse = Courses.FirstOrDefault();
         await ExecuteSave();
     }
 

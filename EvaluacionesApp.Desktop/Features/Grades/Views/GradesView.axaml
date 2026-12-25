@@ -39,7 +39,8 @@
                                IsVisible="{Binding PendingText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                 </StackPanel>
                 <ScrollViewer>
-                    <TreeView ItemsSource="{Binding ElementName=Root, Path=DataContext.CriteriaTree}">
+                    <TreeView ItemsSource="{Binding ElementName=Root, Path=DataContext.CriteriaTree}"
+                              vm:ScoreEntryNavigation.NextCommand="{Binding ElementName=Root, Path=DataContext.SelectNextStudent}">
                         <TreeView.ItemTemplate>
                             <TreeDataTemplate ItemsSource="{Binding Children}">
                                 <Grid x:Name="CritGrid" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" Margin="4,2">
@@ -137,6 +138,7 @@
                                   x:CompileBindings="False"
                                   ItemsSource="{Binding ItemsSource}"
                                   SelectedItem="{Binding SelectedItem, Mode=TwoWay}"
+                                  vm:DataGridSelection.KeepVisible="True"
                                   AutoGenerateColumns="False">
                             <DataGrid.Columns>
                                 <DataGridTextColumn Width="*" Header="Apellidos" Binding="{Binding Student.LastName}" />
