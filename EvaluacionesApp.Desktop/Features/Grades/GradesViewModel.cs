@@ -90,13 +90,16 @@ public partial class GradesViewModel : ReactiveObject, IDisposable
         this.selection = selection ?? new SchoolSelectionState();
         this.scheduler = scheduler ?? RxSchedulers.MainThreadScheduler;
         this.shell = shell;
-        var interval = autoSaveInterval ?? TimeSpan.FromSeconds(5);
+        var interval = autoSaveInterval ?? TimeSpan.FromMilliseconds(400);
 
         LeafCriteria = new ReadOnlyObservableCollection<DynamicCriterion>(leafCriteriaInternal);
 
         Save = ReactiveCommand.CreateFromTask(ExecuteSave);
         Reload = ReactiveCommand.CreateFromTask(DoReload);
         RebuildRows = ReactiveCommand.Create(RebuildScoreRows);
+        SelectNextStudent = ReactiveCommand.Create(
+            () => { SelectedScoreRow = NextScoreRow(); },
+            this.WhenAnyValue(x => x.SelectedScoreRow).Select(_ => NextScoreRow() != null));
         OpenCourses = CreateNavigationCommand("Courses");
         OpenClasses = CreateNavigationCommand("Classes");
         OpenStudents = CreateNavigationCommand("Students");
@@ -207,8 +210,11 @@ public partial class GradesViewModel : ReactiveObject, IDisposable
             ? saveSignals.Throttle(interval, this.scheduler)
             : saveSignals;
 
+        // InvokeCommand descartaría la señal si hay otro guardado en curso, y la última nota se quedaría sin guardar.
         savePipeline
-            .InvokeCommand(Save)
+            .Select(_ => Observable.Defer(() => Save.Execute()).Catch(Observable.Empty<Unit>()))
+            .Concat()
+            .Subscribe()
             .DisposeWith(anchors);
     }
 
@@ -228,6 +234,7 @@ public partial class GradesViewModel : ReactiveObject, IDisposable
     public ReactiveCommand<Unit, Unit> Reload { get; }
     public ReactiveCommand<Unit, Unit> Save { get; }
     public ReactiveCommand<Unit, Unit> RebuildRows { get; }
+    public ReactiveCommand<Unit, Unit> SelectNextStudent { get; }
     public ReactiveCommand<Unit, Unit> OpenCourses { get; }
     public ReactiveCommand<Unit, Unit> OpenClasses { get; }
     public ReactiveCommand<Unit, Unit> OpenStudents { get; }
@@ -330,6 +337,13 @@ public partial class GradesViewModel : ReactiveObject, IDisposable
                 "Crea criterios para este trimestre antes de introducir notas."),
             _ => (string.Empty, string.Empty)
         };
+    }
+
+    ScoreRow? NextScoreRow()
+    {
+        return SelectedScoreRow == null
+            ? null
+            : ScoreRows.SkipWhile(row => !ReferenceEquals(row, SelectedScoreRow)).Skip(1).FirstOrDefault();
     }
 
     ReactiveCommand<Unit, Unit> CreateNavigationCommand(string sectionId)

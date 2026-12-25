@@ -46,7 +46,12 @@ public partial class App : Application
         base.OnFrameworkInitializationCompleted();
     }
 
-    private void OnShutdownRequested(object? sender, ShutdownRequestedEventArgs e)
+    private void OnShutdownRequested(object? sender, ShutdownRequestedEventArgs e) => SaveNow();
+
+    /// <summary>
+    /// Guarda y espera a que termine. Se usa cuando el sistema puede cerrar la aplicación sin más aviso.
+    /// </summary>
+    public void SaveNow()
     {
         var store = services?.GetService<IDynamicSchoolStore>();
         if (store == null) return;
@@ -57,7 +62,7 @@ public partial class App : Application
         }
         catch (Exception ex)
         {
-            Console.Error.WriteLine($"[App] Save on shutdown failed: {ex}");
+            Console.Error.WriteLine($"[App] Save before closing failed: {ex}");
         }
     }
 

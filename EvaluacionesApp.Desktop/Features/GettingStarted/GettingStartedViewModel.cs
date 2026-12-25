@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using DynamicData;
 using EvaluacionesApp.Desktop.Dynamic;
 using EvaluacionesApp.Desktop.Features.InitialSetup;
+using EvaluacionesApp.Desktop.Services;
 using ReactiveUI;
 using ReactiveUI.SourceGenerators;
 using Zafiro.UI.Commands;
@@ -22,6 +23,7 @@ public partial class GettingStartedViewModel : ReactiveObject, IGettingStartedVi
 {
     private readonly InitialSetupCoordinator initialSetup;
     private readonly IShell shell;
+    private readonly LoadOutcome loadOutcome;
     private readonly CompositeDisposable anchors = new();
     private readonly DynamicRoot root;
     private readonly Dictionary<DynamicCourse, CompositeDisposable> courseSubscriptions = new();
@@ -42,8 +44,10 @@ public partial class GettingStartedViewModel : ReactiveObject, IGettingStartedVi
     public GettingStartedViewModel(
         IDynamicSchoolStore store,
         InitialSetupCoordinator initialSetup,
-        IShell shell)
+        IShell shell,
+        PersistenceService? persistence = null)
     {
+        loadOutcome = persistence?.LastLoadOutcome ?? LoadOutcome.Loaded;
         this.initialSetup = initialSetup;
         this.shell = shell;
         root = store.Root;
@@ -66,6 +70,8 @@ public partial class GettingStartedViewModel : ReactiveObject, IGettingStartedVi
                 this.RaisePropertyChanged(nameof(HasCriteria));
                 this.RaisePropertyChanged(nameof(IsReadyForGrades));
                 this.RaisePropertyChanged(nameof(CanStartInitialSetup));
+                this.RaisePropertyChanged(nameof(DataNotice));
+                this.RaisePropertyChanged(nameof(HasDataNotice));
                 this.RaisePropertyChanged(nameof(SetupStatus));
                 this.RaisePropertyChanged(nameof(NextSetupStepTitle));
                 this.RaisePropertyChanged(nameof(NextSetupStepMessage));
@@ -83,8 +89,20 @@ public partial class GettingStartedViewModel : ReactiveObject, IGettingStartedVi
 
         OpenNextSetupStep = ReactiveCommand.CreateFromTask(DoOpenNextSetupStep).Enhance("Continuar");
 
+        OpenBackups = ReactiveCommand.Create(() => shell.GoToSection("Backup")).Enhance("Abrir copias");
+
         RefreshSetupState();
     }
+
+    /// <summary>Qué pasó con los datos al abrir la aplicación, o <c>null</c> si se cargaron con normalidad.</summary>
+    public string? DataNotice => loadOutcome switch
+    {
+        LoadOutcome.Recovered => "El archivo de datos faltaba o estaba dañado, y se ha cargado la última copia automática. Revisa si falta lo último que cambiaste.",
+        LoadOutcome.Unrecoverable when !HasCourses => "El archivo de datos está dañado y no hay ninguna copia automática válida, así que la aplicación empieza vacía. Si guardaste una copia, puedes cargarla ahora.",
+        _ => null
+    };
+
+    public bool HasDataNotice => DataNotice != null;
 
     public bool HasCourses => CourseCount > 0;
 
@@ -116,6 +134,8 @@ public partial class GettingStartedViewModel : ReactiveObject, IGettingStartedVi
     public IEnhancedCommand<Unit> StartInitialSetup { get; }
 
     public IEnhancedCommand<Unit> OpenNextSetupStep { get; }
+
+    public IEnhancedCommand<Unit> OpenBackups { get; }
 
     async Task DoOpenNextSetupStep()
     {

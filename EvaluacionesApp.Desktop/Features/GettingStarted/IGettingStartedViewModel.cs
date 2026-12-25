@@ -15,10 +15,13 @@ public interface IGettingStartedViewModel
     bool HasCriteria { get; }
     bool IsReadyForGrades { get; }
     bool CanStartInitialSetup { get; }
+    string? DataNotice { get; }
+    bool HasDataNotice { get; }
     string SetupStatus { get; }
     string NextSetupStepTitle { get; }
     string NextSetupStepMessage { get; }
     string NextSetupActionText { get; }
     IEnhancedCommand<Unit> StartInitialSetup { get; }
     IEnhancedCommand<Unit> OpenNextSetupStep { get; }
+    IEnhancedCommand<Unit> OpenBackups { get; }
 }

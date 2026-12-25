@@ -44,6 +44,11 @@
           "type": "array",
           "description": "Clases pertenecientes a este curso.",
           "items": { "$ref": "#/definitions/class" }
+        },
+        "assessments": {
+          "type": "array",
+          "description": "Criterios del curso cuando aún no tiene clases; si las tiene, se guardan en cada clase.",
+          "items": { "$ref": "#/definitions/assessment" }
         }
       }
     },

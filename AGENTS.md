@@ -20,10 +20,14 @@
 ## Persistencia
 
 - Ruta por defecto: carpeta de datos de usuario de la plataforma, bajo `ProyectoAna/persistencia.json`.
-- El JSON persistido guarda criterios por clase como `assessments` y puntuaciones como `scores`.
+- El JSON persistido guarda criterios por clase como `assessments` y puntuaciones como `scores`. Si el curso no tiene clases, sus criterios se guardan en el `assessments` del curso.
 - El guardado limpia notas duplicadas por `(studentId, criterionId)` y conserva la última.
 - El guardado escribe a archivo temporal y reemplaza el destino de forma atómica con backup `.bak`.
-- Si el JSON está corrupto al cargar, se crea una copia `*.corrupt-*.json` y se propaga el error.
+- Si el JSON falta o está corrupto al cargar, se recupera el `.tmp` válido o, si no, el `.bak`. Lo dañado se aparta como `*.corrupt-*.json`. Sin ninguna copia válida se empieza en vacío; `LastLoadOutcome` lo indica e Inicio lo avisa.
+- Las copias manuales (sección Copias) usan el mismo formato JSON. Antes de cargar una, los datos actuales se guardan como `*.antes-de-restaurar-*.json`.
+- Cargar una copia usa `DynamicRoot.ReplaceWith` sobre la misma instancia: toda vista que guarde un curso seleccionado debe comprobar que sigue existiendo cuando cambia `CoursesChanges`.
+- Las notas se guardan solas a los 400 ms. En Android se guarda además en `OnPause`, porque el sistema puede cerrar la aplicación sin avisar.
+- `.gitignore` excluye las carpetas `Backup*/`; por eso el código está en `Features/DataBackup`.
 
 ## Convenciones de Implementación
 

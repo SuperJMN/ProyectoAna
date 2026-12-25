@@ -87,6 +87,11 @@ public partial class DynamicClass : ReactiveObject, IDisposable
         return student;
     }
 
+    public void AddStudents(IEnumerable<Student> models)
+    {
+        studentsCache.AddOrUpdate(models.Select(model => new DynamicStudent(model)).ToList());
+    }
+
     public void RemoveStudent(DynamicStudent student)
     {
         studentsCache.RemoveKey(student.Id);
