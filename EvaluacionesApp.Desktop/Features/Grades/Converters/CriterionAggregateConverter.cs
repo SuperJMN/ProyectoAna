@@ -99,7 +99,9 @@ public class NullableDecimalTextConverter : IValueConverter
             return null;
         }
 
-        return decimal.TryParse(text, NumberStyles.Number, culture, out var score)
+        // La coma y el punto valen siempre como separador decimal; no se admiten separadores de miles.
+        var normalized = text.Replace(',', '.');
+        return decimal.TryParse(normalized, NumberStyles.Number & ~NumberStyles.AllowThousands, CultureInfo.InvariantCulture, out var score)
             ? score
             : new BindingNotification(new FormatException("La nota debe ser un numero"), BindingErrorType.DataValidationError);
     }
