@@ -25,7 +25,8 @@
                     <TextBlock Text="{Binding DataNotice}"
                                TextWrapping="Wrap" />
                     <EnhancedButton Content="Abrir copias"
-                                    Icon="{Icon mdi-backup-restore}"
+                                    Icon="{Icon school:archive-box}"
+                                    Classes="Secondary"
                                     Command="{Binding OpenBackups}" />
                 </FlexPanel>
             </Card>
@@ -34,10 +35,8 @@
                   Subheader="Tu cuaderno docente para organizar cursos, clases, criterios y notas sin perder el hilo."
                   Theme="{StaticResource WrapGridCard}">
                 <Card.HeaderStartContent>
-                    <Image Source="/Assets/logo.png"
-                           Stretch="Uniform"
-                           MaxHeight="82"
-                           MaxWidth="82" />
+                    <ContentControl Content="{Icon school:teacher-notebook}"
+                                    IconOptions.Size="96" />
                 </Card.HeaderStartContent>
                 <TextBlock Text="Aquí empieza el trabajo diario: prepara tus grupos, recoge evidencias, define criterios y revisa la evaluación con una estructura clara."
                            TextWrapping="Wrap" />
@@ -63,13 +62,13 @@
                                    TextWrapping="Wrap" />
                     </FlexPanel>
                     <EnhancedButton Content="Iniciar asistente"
-                                    Icon="{Icon mdi-wizard-hat}"
+                                    Icon="{Icon school:magic-pencil}"
                                     Classes="Primary"
                                     Command="{Binding StartInitialSetup}"
                                     IsVisible="{Binding CanStartInitialSetup}"
                                     FlexPanel.Shrink="0" />
                     <EnhancedButton Content="{Binding NextSetupActionText}"
-                                    Icon="{Icon mdi-arrow-right-circle-outline}"
+                                    Icon="{Icon school:arrow}"
                                     Classes="Primary"
                                     Command="{Binding OpenNextSetupStep}"
                                     IsVisible="{Binding !CanStartInitialSetup}"

@@ -29,12 +29,12 @@
           </ComboBox.ItemTemplate>
         </ComboBox>
         <EnhancedButton Content="Añadir clase"
-                        Icon="{Icon mdi-account-multiple-plus-outline}"
+                        Icon="{Icon school:blackboard-add}"
                         Classes="Primary"
                         Command="{Binding AddClass}"
                         IsVisible="{Binding ShowToolbarAddClassAction}"/>
         <EnhancedButton Content="Eliminar"
-                        Icon="{Icon mdi-delete-outline}"
+                        Icon="{Icon school:bin}"
                         Classes="Destructive"
                         Command="{Binding DeleteClass}"
                         IsVisible="{Binding ShowClassDetails}"/>
@@ -63,6 +63,8 @@
                        HorizontalAlignment="Center"
                        VerticalAlignment="Center"
                        IsVisible="{Binding ShowNoCoursesState}">
+              <ContentControl Content="{Icon school:books}"
+                              IconOptions.Size="88"/>
               <TextBlock Text="Sin cursos"
                          FontSize="18"
                          FontWeight="SemiBold"
@@ -79,6 +81,8 @@
                        HorizontalAlignment="Center"
                        VerticalAlignment="Center"
                        IsVisible="{Binding ShowClassesEmptyState}">
+              <ContentControl Content="{Icon school:blackboard}"
+                              IconOptions.Size="88"/>
               <TextBlock Text="Este curso no tiene clases"
                          FontSize="18"
                          FontWeight="SemiBold"
@@ -88,7 +92,7 @@
                          TextAlignment="Center"
                          MaxWidth="360"/>
               <EnhancedButton Content="Añadir clase"
-                              Icon="{Icon mdi-account-multiple-plus-outline}"
+                              Icon="{Icon school:blackboard-add}"
                               Classes="Primary"
                               Command="{Binding AddClass}"/>
             </FlexPanel>

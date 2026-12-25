@@ -1,7 +1,51 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Mismo dibujo que los iconos: relleno claro y contorno de tinta, para que los iconos a color se lean encima. -->
+    <Styles.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Default">
+                    <SolidColorBrush x:Key="SchoolButtonBorder" Color="#1E2A3A" />
+                    <SolidColorBrush x:Key="SchoolButtonPrimary" Color="#A9DDF3" />
+                    <SolidColorBrush x:Key="SchoolButtonSecondary" Color="#FFFDF6" />
+                    <SolidColorBrush x:Key="SchoolButtonDestructive" Color="#FBC9C6" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="SchoolButtonBorder" Color="#5B6B7F" />
+                    <SolidColorBrush x:Key="SchoolButtonPrimary" Color="#A9DDF3" />
+                    <SolidColorBrush x:Key="SchoolButtonSecondary" Color="#D5DCE5" />
+                    <SolidColorBrush x:Key="SchoolButtonDestructive" Color="#F3B5B2" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+        </ResourceDictionary>
+    </Styles.Resources>
+
     <Style Selector="EnhancedButton /template/ ContentPresenter#IconPresenter">
         <Setter Property="IconOptions.Fill"
                 Value="{Binding Foreground, RelativeSource={RelativeSource TemplatedParent}}" />
+    </Style>
+    <Style Selector="EnhancedButton.Primary">
+        <Setter Property="Background" Value="{DynamicResource SchoolButtonPrimary}" />
+        <Setter Property="Foreground" Value="#1E2A3A" />
+        <Setter Property="BorderBrush" Value="{DynamicResource SchoolButtonBorder}" />
+        <Setter Property="BorderThickness" Value="2" />
+        <Setter Property="CornerRadius" Value="10" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="EnhancedButton.Secondary">
+        <Setter Property="Background" Value="{DynamicResource SchoolButtonSecondary}" />
+        <Setter Property="Foreground" Value="#1E2A3A" />
+        <Setter Property="BorderBrush" Value="{DynamicResource SchoolButtonBorder}" />
+        <Setter Property="BorderThickness" Value="2" />
+        <Setter Property="CornerRadius" Value="10" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="EnhancedButton.Destructive">
+        <Setter Property="Background" Value="{DynamicResource SchoolButtonDestructive}" />
+        <Setter Property="Foreground" Value="#1E2A3A" />
+        <Setter Property="BorderBrush" Value="{DynamicResource SchoolButtonBorder}" />
+        <Setter Property="BorderThickness" Value="2" />
+        <Setter Property="CornerRadius" Value="10" />
+        <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
 </Styles>

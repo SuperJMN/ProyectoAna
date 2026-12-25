@@ -16,7 +16,7 @@ using Zafiro.UI.Shell.Utils;
 
 namespace EvaluacionesApp.Desktop.Features.DataBackup;
 
-[Section(name: "Backup", icon: "mdi-backup-restore", sortIndex: 7, FriendlyName = "Copias")]
+[Section(name: "Backup", icon: "school:archive-box", sortIndex: 7, FriendlyName = "Copias")]
 public class BackupViewModel : ReactiveObject, IDisposable
 {
     private readonly IDynamicSchoolStore store;
