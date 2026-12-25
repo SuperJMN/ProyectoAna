@@ -1,5 +1,6 @@
 using System.Reactive.Concurrency;
 using System.Globalization;
+using Avalonia.Data;
 using EvaluacionesApp.Desktop.Dynamic;
 using EvaluacionesApp.Desktop.Features.Grades;
 using EvaluacionesApp.Desktop.Features.Grades.Converters;
@@ -34,5 +35,34 @@ public class ScoreBindingTests
 
         Assert.Null(sourceValue);
         Assert.Equal(string.Empty, targetValue);
+    }
+
+    [Theory]
+    [InlineData("7.5", "es-ES")]
+    [InlineData("7,5", "es-ES")]
+    [InlineData("7.5", "en-US")]
+    [InlineData("7,5", "en-US")]
+    public void Nullable_decimal_text_converter_accepts_comma_and_dot_as_decimal_separator(string text, string cultureName)
+    {
+        var converter = new NullableDecimalTextConverter();
+
+        var score = converter.ConvertBack(text, typeof(decimal?), null, CultureInfo.GetCultureInfo(cultureName));
+
+        Assert.Equal(7.5m, score);
+    }
+
+    [Theory]
+    [InlineData("1.234,5")]
+    [InlineData("1,234.5")]
+    [InlineData("7..5")]
+    [InlineData("abc")]
+    public void Nullable_decimal_text_converter_rejects_ambiguous_or_invalid_text(string text)
+    {
+        var converter = new NullableDecimalTextConverter();
+
+        var result = converter.ConvertBack(text, typeof(decimal?), null, CultureInfo.GetCultureInfo("es-ES"));
+
+        var notification = Assert.IsType<BindingNotification>(result);
+        Assert.Equal(BindingErrorType.DataValidationError, notification.ErrorType);
     }
 }
