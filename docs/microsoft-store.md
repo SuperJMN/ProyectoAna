@@ -17,8 +17,8 @@ actualizaciones. Microsoft exige que la primera versión se suba a mano.
 | Package/Identity/Publisher | `publisher` |
 | Package/Properties/PublisherDisplayName | `publisherDisplayName` |
 
-`languages: [es-ES]` declara el paquete en español. Necesita una versión de DotnetDeployer que
-admita `msix.languages`; la 1.0.83 lo ignora y lo declara en inglés.
+`languages: [es-ES]` declara el paquete en español. Necesita una versión de DotnetDeployer
+posterior a la 1.0.83, que lo ignora y lo declara en inglés.
 
 ## 2. Subir la primera versión a mano
 
@@ -58,4 +58,5 @@ La tienda no admite versiones anteriores a la 1.0.0, así que `GitVersion.yml` f
 
 En la versión de la tienda, Windows guarda los archivos nuevos de `AppData` en una carpeta privada
 del paquete y los borra al desinstalar la aplicación. Si ya había datos de la versión instalada con
-el `.exe`, los abre desde su ubicación original. Conviene avisarlo en la ficha.
+el `.exe`, los abre desde su ubicación original. Conviene avisar en la ficha de que antes
+de desinstalar hay que guardar una copia desde la sección Copias.
