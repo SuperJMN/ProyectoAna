@@ -13,7 +13,6 @@
         <conv:CriterionAggregateConverter x:Key="CriterionAggregate" />
         <conv:HasChildrenConverter x:Key="HasChildren" />
         <conv:IsLeafConverter x:Key="IsLeaf" />
-        <conv:NullableDecimalTextConverter x:Key="NullableDecimalText" />
         <conv:RowCriterionToBindingConverter x:Key="RowCritToBinding" />
 
         <DataTemplate x:Key="ScoreDetailsTemplate" x:DataType="vm:ScoreRow">
@@ -31,16 +30,19 @@
                         </TextBlock>
                     </FlexPanel>
                     <TextBlock>
-                        <TextBlock.Text>
-                            <Binding Path="Total" StringFormat="Total (ponderado): {0:F2}" />
-                        </TextBlock.Text>
+                        <Run Text="Nota global:" />
+                        <Run Text="{Binding Total, StringFormat=F2, TargetNullValue=–}" FontWeight="SemiBold" />
                     </TextBlock>
+                    <TextBlock Text="{Binding PendingText}"
+                               TextWrapping="Wrap"
+                               Opacity="0.7"
+                               IsVisible="{Binding PendingText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                 </StackPanel>
                 <ScrollViewer>
                     <TreeView ItemsSource="{Binding ElementName=Root, Path=DataContext.CriteriaTree}">
                         <TreeView.ItemTemplate>
                             <TreeDataTemplate ItemsSource="{Binding Children}">
-                                <Grid x:Name="CritGrid" ColumnDefinitions="*,Auto" Margin="4,2">
+                                <Grid x:Name="CritGrid" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" Margin="4,2">
                                     <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
                                     <FlexPanel Grid.Column="1" Gap="8" Wrap="Wrap" AlignItems="Center"
                                                VerticalAlignment="Center">
@@ -51,7 +53,8 @@
                                                  TextInputOptions.ReturnKeyType="Done"
                                                  HorizontalAlignment="Right"
                                                  IsVisible="{Binding DataContext.Children, ElementName=CritGrid, Converter={StaticResource IsLeaf}}"
-                                                 Text="{Binding Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged, Converter={StaticResource NullableDecimalText}}">
+                                                 Classes.invalid="{Binding HasError}"
+                                                 Text="{Binding Text, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
                                             <TextBox.DataContext>
                                                 <MultiBinding Converter="{StaticResource RowCritToBinding}">
                                                     <Binding ElementName="Root" Path="DataContext.SelectedScoreRow" />
@@ -72,6 +75,20 @@
                                             </TextBlock.Text>
                                         </TextBlock>
                                     </FlexPanel>
+                                    <TextBlock x:CompileBindings="False"
+                                               Grid.Row="1" Grid.ColumnSpan="2"
+                                               HorizontalAlignment="Right"
+                                               TextWrapping="Wrap"
+                                               Foreground="{DynamicResource SystemControlErrorTextForegroundBrush}"
+                                               IsVisible="{Binding HasError, FallbackValue=False}"
+                                               Text="{Binding Error}">
+                                        <TextBlock.DataContext>
+                                            <MultiBinding Converter="{StaticResource RowCritToBinding}">
+                                                <Binding ElementName="Root" Path="DataContext.SelectedScoreRow" />
+                                                <Binding ElementName="CritGrid" Path="DataContext" />
+                                            </MultiBinding>
+                                        </TextBlock.DataContext>
+                                    </TextBlock>
                                 </Grid>
                             </TreeDataTemplate>
                         </TreeView.ItemTemplate>
@@ -80,6 +97,11 @@
             </DockPanel>
         </DataTemplate>
     </UserControl.Resources>
+    <UserControl.Styles>
+        <Style Selector="TextBox.invalid /template/ Border#PART_BorderElement">
+            <Setter Property="BorderBrush" Value="{DynamicResource SystemControlErrorTextForegroundBrush}" />
+        </Style>
+    </UserControl.Styles>
     <DockPanel>
         <FlexPanel DockPanel.Dock="Top" Wrap="Wrap" Gap="8" Margin="8" AlignItems="Center" Grid.ColumnSpan="2">
             <TextBlock Text="Curso:" VerticalAlignment="Center" />
@@ -119,7 +141,7 @@
                             <DataGrid.Columns>
                                 <DataGridTextColumn Width="*" Header="Apellidos" Binding="{Binding Student.LastName}" />
                                 <DataGridTextColumn Width="*" Header="Nombre" Binding="{Binding Student.FirstName}" />
-                                <DataGridTextColumn Header="Nota global" Binding="{Binding Total, StringFormat=F2}" />
+                                <DataGridTextColumn Header="Nota global" Binding="{Binding Total, StringFormat=F2, TargetNullValue=–}" />
                             </DataGrid.Columns>
                         </DataGrid>
                     </DataTemplate>
@@ -130,9 +152,8 @@
                         <StackPanel>
                             <TextBlock Text="{Binding Student.FullName}" FontWeight="SemiBold" />
                             <TextBlock>
-                                <TextBlock.Text>
-                                    <Binding Path="Total" StringFormat="Nota global: {0:F2}" />
-                                </TextBlock.Text>
+                                <Run Text="Nota global:" />
+                                <Run Text="{Binding Total, StringFormat=F2, TargetNullValue=–}" />
                             </TextBlock>
                         </StackPanel>
                     </DataTemplate>

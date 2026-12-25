@@ -107,7 +107,7 @@ public class GradesViewModelTests
         using var store = RecordingSchoolStore.FromDomain(CreateRootWithTwoClasses());
         var selection = new SchoolSelectionState();
         using var gradesViewModel = new GradesViewModel(store, scheduler, TimeSpan.Zero, selection);
-        using var studentsViewModel = new StudentsViewModel(store, new NullNotificationService(), selection);
+        using var studentsViewModel = new StudentsViewModel(store, new ConfirmingDialog(), new NullNotificationService(), selection);
 
         await gradesViewModel.Initialization;
         Pump(scheduler);
@@ -494,7 +494,7 @@ public class GradesViewModelTests
 
         Pump(scheduler);
 
-        Assert.Equal(7m, row.Total, 6);
+        Assert.Equal(7m, row.Total!.Value, 6);
     }
 
     [Fact]
@@ -582,7 +582,36 @@ public class GradesViewModelTests
 
         Pump(scheduler);
 
-        Assert.Equal(2.5m, row.Total, 4);
+        Assert.Equal(10m, row.Total!.Value, 4);
+
+        row["c2"].Value = 2m;
+        Pump(scheduler);
+
+        Assert.Equal(4m, row.Total!.Value, 4);
+    }
+
+    [Fact]
+    public async Task Total_matches_visible_subtotals_when_scores_are_missing()
+    {
+        var scheduler = new TestScheduler();
+        using var store = RecordingSchoolStore.FromDomain(CreateRoot());
+        using var viewModel = new GradesViewModel(store, scheduler, TimeSpan.Zero);
+
+        await viewModel.Initialization;
+        Pump(scheduler);
+
+        var course = viewModel.SelectedCourse!;
+        course.Criteria.First(c => c.Id == "criterion-1").Weight = 0.6m;
+        course.Criteria.First(c => c.Id == "criterion-2").Weight = 0.4m;
+        Pump(scheduler);
+
+        var row = viewModel.ScoreRows.First();
+        row["criterion-1a"].Value = 8m;
+        row["criterion-1b"].Value = null;
+        row["criterion-2"].Value = 5m;
+        Pump(scheduler);
+
+        Assert.Equal(6.8m, row.Total!.Value, 6);
     }
 
     [Fact]

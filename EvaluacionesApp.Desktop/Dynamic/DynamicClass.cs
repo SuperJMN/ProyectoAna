@@ -98,6 +98,38 @@ public partial class DynamicClass : ReactiveObject, IDisposable
         }
     }
 
+    /// <summary>
+    /// Pasa un alumno a otra clase. Si allí ya hay alguien con su identificador, recibe uno nuevo
+    /// para no reemplazar a ese alumno ni mezclar las notas de ambos.
+    /// </summary>
+    public DynamicStudent MoveStudentTo(DynamicClass target, DynamicStudent student, bool keepScores)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        ArgumentNullException.ThrowIfNull(student);
+
+        var scores = keepScores
+            ? Assessments
+                .Where(assessment => assessment.StudentId == student.Id && assessment.Score.HasValue)
+                .Select(assessment => (assessment.CriterionId, assessment.Score))
+                .ToList()
+            : [];
+
+        var model = student.ToDomain();
+        if (target.studentsCache.Lookup(model.Id).HasValue)
+        {
+            model.Id = Guid.NewGuid().ToString();
+        }
+
+        RemoveStudent(student);
+        var moved = target.AddStudent(model);
+        foreach (var (criterionId, score) in scores)
+        {
+            target.GetOrCreateAssessment(moved.Id, criterionId).Score = score;
+        }
+
+        return moved;
+    }
+
     public DynamicAssessment GetOrCreateAssessment(string studentId, string criterionId)
     {
         var key = new AssessmentKey(studentId, criterionId);
