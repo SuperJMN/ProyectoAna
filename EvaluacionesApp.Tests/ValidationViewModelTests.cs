@@ -18,7 +18,7 @@ public sealed class ValidationViewModelTests
     public void CoursesViewModel_reports_error_when_selected_course_name_is_empty()
     {
         using var store = RecordingSchoolStore.FromDomain(CreateRoot());
-        using var viewModel = new CoursesViewModel(store, new NullNotificationService());
+        using var viewModel = new CoursesViewModel(store, new ConfirmingDialog(), new NullNotificationService());
 
         viewModel.SelectedCourse!.Name = "";
 
@@ -29,7 +29,7 @@ public sealed class ValidationViewModelTests
     public void ClassesViewModel_reports_error_when_selected_class_name_is_empty()
     {
         using var store = RecordingSchoolStore.FromDomain(CreateRoot());
-        using var viewModel = new ClassesViewModel(store, new NullNotificationService());
+        using var viewModel = new ClassesViewModel(store, new ConfirmingDialog(), new NullNotificationService());
 
         viewModel.SelectedClass!.Name = "";
 
@@ -66,7 +66,7 @@ public sealed class ValidationViewModelTests
     public async Task CoursesViewModel_creates_courses_with_teacher_facing_default_name()
     {
         using var store = RecordingSchoolStore.FromDomain(new Root());
-        using var viewModel = new CoursesViewModel(store, new NullNotificationService());
+        using var viewModel = new CoursesViewModel(store, new ConfirmingDialog(), new NullNotificationService());
 
         await viewModel.AddCourse.Execute();
 
@@ -77,7 +77,7 @@ public sealed class ValidationViewModelTests
     public async Task CoursesViewModel_exposes_empty_state_until_first_course_is_added()
     {
         using var store = RecordingSchoolStore.FromDomain(new Root());
-        using var viewModel = new CoursesViewModel(store, new NullNotificationService());
+        using var viewModel = new CoursesViewModel(store, new ConfirmingDialog(), new NullNotificationService());
 
         Assert.False(viewModel.HasCourses);
         Assert.True(viewModel.ShowCoursesEmptyState);
@@ -105,7 +105,7 @@ public sealed class ValidationViewModelTests
                 new Course { Id = "course-1", Name = "1 ESO", Terms = { 1 } }
             }
         });
-        using var viewModel = new ClassesViewModel(store, new NullNotificationService());
+        using var viewModel = new ClassesViewModel(store, new ConfirmingDialog(), new NullNotificationService());
 
         await viewModel.AddClass.Execute();
 
@@ -116,7 +116,7 @@ public sealed class ValidationViewModelTests
     public void ClassesViewModel_exposes_no_courses_state()
     {
         using var store = RecordingSchoolStore.FromDomain(new Root());
-        using var viewModel = new ClassesViewModel(store, new NullNotificationService());
+        using var viewModel = new ClassesViewModel(store, new ConfirmingDialog(), new NullNotificationService());
 
         Assert.False(viewModel.HasCourses);
         Assert.True(viewModel.ShowNoCoursesState);
@@ -136,7 +136,7 @@ public sealed class ValidationViewModelTests
                 new Course { Id = "course-1", Name = "1 ESO", Terms = { 1 } }
             }
         });
-        using var viewModel = new ClassesViewModel(store, new NullNotificationService());
+        using var viewModel = new ClassesViewModel(store, new ConfirmingDialog(), new NullNotificationService());
 
         Assert.True(viewModel.HasCourses);
         Assert.True(viewModel.HasSelectedCourse);

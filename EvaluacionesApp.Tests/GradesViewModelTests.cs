@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Reactive.Concurrency;
 using System.Reactive.Linq;
 using System.Threading.Tasks;
 using EvaluacionesApp.Desktop.Features.Criteria;
@@ -588,6 +589,28 @@ public class GradesViewModelTests
         Pump(scheduler);
 
         Assert.Equal(4m, row.Total!.Value, 4);
+    }
+
+    [Fact]
+    public async Task Select_next_student_follows_the_list_and_stops_at_the_last_one()
+    {
+        var root = CreateRoot();
+        var cls = root.Courses[0].Classes[0];
+        cls.Students =
+        [
+            new Student { Id = "s1", LastName = "Abad" },
+            new Student { Id = "s2", LastName = "Blanco" }
+        ];
+        using var store = RecordingSchoolStore.FromDomain(root);
+        using var viewModel = new GradesViewModel(store, ImmediateScheduler.Instance, TimeSpan.Zero);
+        await viewModel.Initialization;
+        Assert.Equal("s1", viewModel.SelectedScoreRow!.Student.Id);
+        Assert.True(await viewModel.SelectNextStudent.CanExecute.FirstAsync());
+
+        await viewModel.SelectNextStudent.Execute();
+
+        Assert.Equal("s2", viewModel.SelectedScoreRow!.Student.Id);
+        Assert.False(await viewModel.SelectNextStudent.CanExecute.FirstAsync());
     }
 
     [Fact]

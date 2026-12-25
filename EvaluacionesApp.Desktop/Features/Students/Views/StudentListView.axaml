@@ -1,0 +1,30 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:EvaluacionesApp.Desktop.Features.Students"
+             mc:Ignorable="d" d:DesignWidth="600" d:DesignHeight="460"
+             x:Class="EvaluacionesApp.Desktop.Features.Students.StudentListView"
+             x:DataType="vm:StudentListViewModel"
+             Padding="16">
+    <StackPanel Spacing="10">
+        <TextBlock Text="Pega un alumno por línea, como «Apellidos, Nombre». También puedes copiar las columnas de una hoja de cálculo, con el nombre en la última."
+                   TextWrapping="Wrap" />
+        <TextBox Text="{Binding Text}"
+                 AcceptsReturn="True"
+                 AcceptsTab="True"
+                 Height="170"
+                 PlaceholderText="García Romero, Lucía"
+                 TextInputOptions.Multiline="True" />
+        <TextBlock Text="{Binding Summary}" FontWeight="SemiBold" TextWrapping="Wrap" />
+        <ScrollViewer Height="170">
+            <ItemsControl ItemsSource="{Binding NewStudents}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:ParsedStudent">
+                        <TextBlock Text="{Binding FullName}" Margin="0,2" />
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+    </StackPanel>
+</UserControl>
