@@ -14,6 +14,7 @@
         <StyleInclude Source="avares://Zafiro.Avalonia.Dialogs/Styles.axaml" />
         <StyleInclude Source="Styles/GraphWizard.axaml" />
         <StyleInclude Source="Styles/EnhancedButton.axaml" />
+        <StyleInclude Source="Icons/SchoolIcons.axaml" />
     </Application.Styles>
 
     <Application.Resources>

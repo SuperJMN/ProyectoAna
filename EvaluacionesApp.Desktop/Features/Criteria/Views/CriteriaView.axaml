@@ -110,12 +110,12 @@
                  Gap="8"
                  AlignItems="Center">
         <EnhancedButton Content="Añadir criterio"
-                        Icon="{Icon mdi-shape-plus-outline}"
+                        Icon="{Icon school:scales-add}"
                         Classes="Primary"
                         Command="{Binding AddRootCriterion}"
                         IsVisible="{Binding ShowAddRootCriterionAction}"/>
         <EnhancedButton Content="Copiar criterios"
-                        Icon="{Icon mdi-content-copy}"
+                        Icon="{Icon school:sheets}"
                         Classes="Secondary"
                         IsVisible="{Binding ShowCopyCriteriaAction}">
           <Button.Flyout>
@@ -243,7 +243,7 @@
                    TextAlignment="Center"
                    MaxWidth="360"/>
         <EnhancedButton Content="Añadir criterio"
-                        Icon="{Icon mdi-shape-plus-outline}"
+                        Icon="{Icon school:scales-add}"
                         Classes="Primary"
                         Command="{Binding AddRootCriterion}"
                         IsVisible="{Binding ShowAddRootCriterionAction}"/>

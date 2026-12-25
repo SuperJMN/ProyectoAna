@@ -16,12 +16,12 @@
                  Gap="8"
                  AlignItems="Center">
         <EnhancedButton Content="Añadir curso"
-                        Icon="{Icon mdi-book-plus-outline}"
+                        Icon="{Icon school:book-add}"
                         Classes="Primary"
                         Command="{Binding AddCourse}"
                         IsVisible="{Binding ShowToolbarAddCourseAction}"/>
         <EnhancedButton Content="Eliminar"
-                        Icon="{Icon mdi-delete-outline}"
+                        Icon="{Icon school:bin}"
                         Classes="Destructive"
                         Command="{Binding DeleteCourse}"
                         IsVisible="{Binding ShowCourseDetails}"/>
@@ -59,7 +59,7 @@
                          TextAlignment="Center"
                          MaxWidth="360"/>
               <EnhancedButton Content="Añadir curso"
-                              Icon="{Icon mdi-book-plus-outline}"
+                              Icon="{Icon school:book-add}"
                               Classes="Primary"
                               Command="{Binding AddCourse}"/>
             </FlexPanel>

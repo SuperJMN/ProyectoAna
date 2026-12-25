@@ -22,7 +22,7 @@ using Zafiro.UI.Shell.Utils;
 
 namespace EvaluacionesApp.Desktop.Features.Criteria;
 
-[Section(name: "Criteria", icon: "mdi-file-tree-outline", sortIndex: 5, FriendlyName = "Criterios")]
+[Section(name: "Criteria", icon: "school:scales", sortIndex: 5, FriendlyName = "Criterios")]
 public partial class CriteriaViewModel : ReactiveObject, IDisposable
 {
     private readonly CompositeDisposable anchors = new();

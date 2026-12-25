@@ -18,7 +18,7 @@ using Zafiro.UI.Shell.Utils;
 
 namespace EvaluacionesApp.Desktop.Features.GettingStarted;
 
-[Section(name: "Home", icon: "mdi-home-outline", sortIndex: 0, FriendlyName = "Inicio")]
+[Section(name: "Home", icon: "school:notebook", sortIndex: 0, FriendlyName = "Inicio")]
 public partial class GettingStartedViewModel : ReactiveObject, IGettingStartedViewModel, IDisposable
 {
     private readonly InitialSetupCoordinator initialSetup;

@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Markup.Xaml;
 using EvaluacionesApp.Desktop.Dynamic;
+using EvaluacionesApp.Desktop.Icons;
 using EvaluacionesApp.Desktop.Shell;
 using EvaluacionesApp.Desktop.Views;
 using Microsoft.Extensions.DependencyInjection;
@@ -26,6 +27,7 @@ public partial class App : Application
     public override void OnFrameworkInitializationCompleted()
     {
         IconControlProviderRegistry.Register(new OptrisIconControlProvider(), asDefault: true);
+        IconControlProviderRegistry.Register(new SchoolIconControlProvider());
 
         this.Connect(
             () => new ShellView(),

@@ -25,7 +25,7 @@
                     <TextBlock Text="{Binding DataNotice}"
                                TextWrapping="Wrap" />
                     <EnhancedButton Content="Abrir copias"
-                                    Icon="{Icon mdi-backup-restore}"
+                                    Icon="{Icon school:archive-box-line}"
                                     Command="{Binding OpenBackups}" />
                 </FlexPanel>
             </Card>
@@ -63,13 +63,13 @@
                                    TextWrapping="Wrap" />
                     </FlexPanel>
                     <EnhancedButton Content="Iniciar asistente"
-                                    Icon="{Icon mdi-wizard-hat}"
+                                    Icon="{Icon school:magic-pencil}"
                                     Classes="Primary"
                                     Command="{Binding StartInitialSetup}"
                                     IsVisible="{Binding CanStartInitialSetup}"
                                     FlexPanel.Shrink="0" />
                     <EnhancedButton Content="{Binding NextSetupActionText}"
-                                    Icon="{Icon mdi-arrow-right-circle-outline}"
+                                    Icon="{Icon school:arrow}"
                                     Classes="Primary"
                                     Command="{Binding OpenNextSetupStep}"
                                     IsVisible="{Binding !CanStartInitialSetup}"

@@ -27,7 +27,7 @@ using Option = Zafiro.Avalonia.Dialogs.Option;
 
 namespace EvaluacionesApp.Desktop.Features.Students;
 
-[Section(name: "Students", icon: "mdi-account-school-outline", sortIndex: 4, FriendlyName = "Alumnos")]
+[Section(name: "Students", icon: "school:backpack", sortIndex: 4, FriendlyName = "Alumnos")]
 public partial class StudentsViewModel : ReactiveValidationObject, IDisposable
 {
     private static readonly ReadOnlyObservableCollection<DynamicCourse> EmptyCourses = new(new ObservableCollection<DynamicCourse>());
