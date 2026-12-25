@@ -1,0 +1,43 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:EvaluacionesApp.Desktop.Features.DataBackup"
+             mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="600"
+             x:Class="EvaluacionesApp.Desktop.Features.DataBackup.BackupView"
+             x:DataType="vm:BackupViewModel">
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled"
+                  VerticalScrollBarVisibility="Auto">
+        <FlexPanel Direction="Column"
+                   Gap="16"
+                   Margin="16"
+                   AlignItems="Stretch"
+                   HorizontalAlignment="Center"
+                   MaxWidth="980">
+            <Card Header="Guardar una copia"
+                  Theme="{StaticResource WrapGridCard}">
+                <FlexPanel Direction="Column" Gap="12" AlignItems="Start">
+                    <TextBlock Text="Guarda todos tus cursos, clases, alumnos, criterios y notas en un archivo. Elige un sitio fuera de este dispositivo, como una memoria USB o tu nube: si desinstalas la aplicación, sus datos pueden borrarse."
+                               TextWrapping="Wrap" />
+                    <TextBlock Text="El archivo contiene datos de tus alumnos y no está protegido con contraseña."
+                               TextWrapping="Wrap" />
+                    <EnhancedButton Content="Guardar copia"
+                                    Icon="{Icon mdi-content-save-outline}"
+                                    Classes="Primary"
+                                    Command="{Binding SaveBackup}" />
+                </FlexPanel>
+            </Card>
+
+            <Card Header="Cargar una copia"
+                  Theme="{StaticResource WrapGridCard}">
+                <FlexPanel Direction="Column" Gap="12" AlignItems="Start">
+                    <TextBlock Text="Recupera los datos de un archivo guardado antes. Sustituye todo lo que tengas en la aplicación; antes verás qué contiene la copia y podrás cancelar."
+                               TextWrapping="Wrap" />
+                    <EnhancedButton Content="Cargar copia"
+                                    Icon="{Icon mdi-folder-open-outline}"
+                                    Command="{Binding LoadBackup}" />
+                </FlexPanel>
+            </Card>
+        </FlexPanel>
+    </ScrollViewer>
+</UserControl>

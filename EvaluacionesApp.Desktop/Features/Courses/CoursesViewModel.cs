@@ -58,6 +58,7 @@ public partial class CoursesViewModel : ReactiveValidationObject, IDisposable
 
         root.CoursesChanges
             .AutoRefresh(c => c.Name)
+            .AutoRefresh(c => c.Number)
             .AutoRefresh(c => c.Id)
             .Where(changes => changes.Any(change => change.Reason == ChangeReason.Refresh))
             .Throttle(TimeSpan.FromMilliseconds(400), RxSchedulers.MainThreadScheduler)
@@ -67,7 +68,11 @@ public partial class CoursesViewModel : ReactiveValidationObject, IDisposable
 
         root.CoursesChanges
             .ObserveOn(RxSchedulers.MainThreadScheduler)
-            .Subscribe(_ => RaiseCourseStateChanged())
+            .Subscribe(_ =>
+            {
+                EnsureSelectedCourse();
+                RaiseCourseStateChanged();
+            })
             .DisposeWith(anchors);
 
         this.WhenAnyValue(x => x.SelectedCourse)
@@ -76,6 +81,14 @@ public partial class CoursesViewModel : ReactiveValidationObject, IDisposable
 
         RaiseCourseStateChanged();
         await Task.CompletedTask;
+    }
+
+    void EnsureSelectedCourse()
+    {
+        if (SelectedCourse == null || !Courses.Contains(SelectedCourse))
+        {
+            SelectedCourse = Courses.FirstOrDefault();
+        }
     }
 
     async Task DoAddCourse()

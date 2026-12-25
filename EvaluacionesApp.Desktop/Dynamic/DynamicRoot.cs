@@ -52,6 +52,21 @@ public partial class DynamicRoot : ReactiveObject, IDisposable
         course.Dispose();
     }
 
+    /// <summary>Sustituye todo el contenido, manteniendo esta instancia para las vistas que la observan.</summary>
+    public void ReplaceWith(Root model)
+    {
+        foreach (var course in Courses.ToList())
+        {
+            RemoveCourse(course);
+        }
+
+        Version = model.Version;
+        foreach (var course in model.Courses)
+        {
+            AddCourse(course);
+        }
+    }
+
     public Root ToDomain()
     {
         return new Root

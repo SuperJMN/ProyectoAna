@@ -70,7 +70,11 @@ public partial class ClassesViewModel : ReactiveValidationObject, IDisposable
 
         root.CoursesChanges
             .ObserveOn(RxSchedulers.MainThreadScheduler)
-            .Subscribe(_ => RaiseClassStateChanged())
+            .Subscribe(_ =>
+            {
+                EnsureSelectedCourse();
+                RaiseClassStateChanged();
+            })
             .DisposeWith(anchors);
 
         RaiseClassStateChanged();
@@ -115,6 +119,14 @@ public partial class ClassesViewModel : ReactiveValidationObject, IDisposable
 
         SelectedClass = course.Classes.FirstOrDefault();
         RaiseClassStateChanged();
+    }
+
+    void EnsureSelectedCourse()
+    {
+        if (SelectedCourse == null || !Courses.Contains(SelectedCourse))
+        {
+            SelectedCourse = Courses.FirstOrDefault();
+        }
     }
 
     async Task DoAddClass()

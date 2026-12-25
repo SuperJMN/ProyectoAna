@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Reflection;
 using System.Reactive.Linq;
 using System.Threading.Tasks;
@@ -13,6 +14,7 @@ using EvaluacionesApp.Desktop.Features.Grades;
 using EvaluacionesApp.Desktop.Features.InitialSetup;
 using EvaluacionesApp.Desktop.Features.Students;
 using EvaluacionesApp.Desktop.Persistence;
+using EvaluacionesApp.Desktop.Services;
 using EvaluacionesApp.Desktop.ViewModels;
 using EvaluacionesApp.Tests.Support;
 using Reactive.Bindings;
@@ -64,6 +66,26 @@ public sealed class GettingStartedTests
         Assert.Equal(1, store.SaveCount);
         Assert.Same(store.Root.Courses.Single(), selection.SelectedCourse);
         Assert.Same(store.Root.Courses.Single().Classes.Single(), selection.SelectedClass);
+    }
+
+    [Fact]
+    public async Task Home_warns_when_the_data_file_was_damaged()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "evaluaciones-tests", Guid.NewGuid().ToString("N"), "persistencia.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        await File.WriteAllTextAsync(path, "{ dañado");
+        var persistence = new PersistenceService(path);
+        using var store = RecordingSchoolStore.FromDomain(await persistence.Load());
+        var shell = new RecordingShell();
+        var coordinator = CreateCoordinator(store, new SchoolSelectionState(), shell);
+        using var viewModel = new GettingStartedViewModel(store, coordinator, shell, persistence);
+
+        Assert.True(viewModel.HasDataNotice);
+        await viewModel.OpenBackups.Execute();
+        Assert.Equal("Backup", shell.RequestedSection);
+
+        store.Root.AddCourse(new Course { Id = "c", Name = "Curso" });
+        Assert.False(viewModel.HasDataNotice);
     }
 
     [Theory]

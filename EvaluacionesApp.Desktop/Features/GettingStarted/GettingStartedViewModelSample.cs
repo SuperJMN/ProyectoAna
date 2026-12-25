@@ -26,6 +26,10 @@ public sealed class GettingStartedViewModelSample : IGettingStartedViewModel
 
     public bool CanStartInitialSetup => true;
 
+    public string? DataNotice => null;
+
+    public bool HasDataNotice => false;
+
     public string SetupStatus => "Todavía no hay cursos configurados.";
 
     public string NextSetupStepTitle => "Crea la estructura inicial";
@@ -39,4 +43,7 @@ public sealed class GettingStartedViewModelSample : IGettingStartedViewModel
 
     public IEnhancedCommand<Unit> OpenNextSetupStep { get; } =
         ReactiveCommand.Create(() => { }).Enhance("Continuar");
+
+    public IEnhancedCommand<Unit> OpenBackups { get; } =
+        ReactiveCommand.Create(() => { }).Enhance("Abrir copias");
 }

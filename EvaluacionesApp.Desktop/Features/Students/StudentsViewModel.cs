@@ -206,6 +206,11 @@ public partial class StudentsViewModel : ReactiveValidationObject, IDisposable
             }
         }
 
+        if (SelectedCourse == null || !Courses.Contains(SelectedCourse))
+        {
+            SelectedCourse = Courses.FirstOrDefault();
+        }
+
         UpdateStudentsState();
     }
 

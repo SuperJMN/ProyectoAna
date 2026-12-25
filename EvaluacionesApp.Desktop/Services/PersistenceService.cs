@@ -24,6 +24,12 @@ public class PersistenceService
 
     public SanityReport LastSanityReport { get; private set; } = SanityReport.Empty;
 
+    public LoadOutcome LastLoadOutcome { get; private set; } = LoadOutcome.Loaded;
+
+    private string TemporaryPath => DataPath + ".tmp";
+
+    private string BackupPath => DataPath + ".bak";
+
     public PersistenceService(string? dataPath = null)
     {
         if (dataPath != null)
@@ -80,35 +86,21 @@ public class PersistenceService
         await _fileLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            if (!File.Exists(DataPath))
-            {
-                RecoverFromTemporaryOrBackup();
-            }
+            LastLoadOutcome = LoadOutcome.Loaded;
 
-            if (!File.Exists(DataPath))
+            if (File.Exists(DataPath))
             {
-                return new Root();
-            }
-
-            try
-            {
-                PersistedRoot? persisted;
-                using (var s = File.OpenRead(DataPath))
+                try
                 {
-                    persisted = JsonSerializer.Deserialize<PersistedRoot>(s, options);
+                    return Accept(ReadFile(DataPath));
                 }
+                catch (InvalidDataException ex)
+                {
+                    return RecoverFromCopies(ex);
+                }
+            }
 
-                var result = ConvertToDomain(persisted);
-                LastSanityReport = SanityChecker.Analyze(result);
-                SanityChecker.LogReport(LastSanityReport);
-                EnsureCourseTerms(result);
-                return result;
-            }
-            catch (Exception ex) when (ex is JsonException or InvalidDataException or FormatException)
-            {
-                QuarantineCorruptFile(ex);
-                throw;
-            }
+            return RecoverFromCopies(null);
         }
         finally
         {
@@ -116,52 +108,170 @@ public class PersistenceService
         }
     }
 
-    private void RecoverFromTemporaryOrBackup()
+    /// <summary>
+    /// Carga la primera copia automática válida: el temporal de un guardado interrumpido, que es más
+    /// reciente, o la versión anterior. Lo dañado se aparta y nunca se borra.
+    /// </summary>
+    private Root RecoverFromCopies(InvalidDataException? corruption)
     {
-        var tempPath = DataPath + ".tmp";
-        if (File.Exists(tempPath))
+        var foundDamage = corruption != null;
+        var quarantined = corruption == null || Quarantine(DataPath, corruption);
+
+        foreach (var copyPath in new[] { TemporaryPath, BackupPath })
         {
+            if (!File.Exists(copyPath))
+            {
+                continue;
+            }
+
+            Root recovered;
             try
             {
-                using (var s = File.OpenRead(tempPath))
-                {
-                    var test = JsonSerializer.Deserialize<PersistedRoot>(s, options);
-                    if (test != null)
-                    {
-                        File.Move(tempPath, DataPath, overwrite: true);
-                        return;
-                    }
-                }
+                recovered = ReadFile(copyPath);
             }
-            catch
+            catch (InvalidDataException ex)
             {
-                try { File.Delete(tempPath); } catch { }
+                foundDamage = true;
+                quarantined &= Quarantine(copyPath, ex);
+                continue;
             }
+
+            // El original dañado se sustituye ya, para que el próximo guardado no lo convierta en la copia.
+            File.Copy(copyPath, DataPath, overwrite: true);
+            if (copyPath == TemporaryPath)
+            {
+                TryDelete(copyPath);
+            }
+
+            LastLoadOutcome = LoadOutcome.Recovered;
+            return Accept(recovered);
         }
 
-        var backupPath = DataPath + ".bak";
-        if (File.Exists(backupPath))
+        if (!foundDamage)
         {
-            try
-            {
-                File.Copy(backupPath, DataPath, overwrite: true);
-            }
-            catch { }
+            return new Root();
+        }
+
+        if (!quarantined)
+        {
+            // Empezar en vacío sobrescribiría lo único que queda de los datos.
+            throw corruption ?? new InvalidDataException("No se pudo apartar una copia dañada de los datos.");
+        }
+
+        LastLoadOutcome = LoadOutcome.Unrecoverable;
+        return new Root();
+    }
+
+    private Root Accept(Root root)
+    {
+        LastSanityReport = SanityChecker.Analyze(root);
+        SanityChecker.LogReport(LastSanityReport);
+        EnsureCourseTerms(root);
+        return root;
+    }
+
+    private static Root ReadFile(string path)
+    {
+        using var stream = File.OpenRead(path);
+        return ConvertToDomain(Deserialize(stream));
+    }
+
+    /// <exception cref="InvalidDataException">El contenido no es un archivo de datos legible.</exception>
+    private static PersistedRoot Deserialize(Stream stream)
+    {
+        PersistedRoot? persisted;
+        try
+        {
+            persisted = JsonSerializer.Deserialize<PersistedRoot>(stream, options);
+        }
+        catch (Exception ex) when (ex is JsonException or FormatException)
+        {
+            throw new InvalidDataException(ex.Message, ex);
+        }
+
+        if (persisted == null || HasMissingEntries(persisted))
+        {
+            throw new InvalidDataException("El archivo de datos está incompleto.");
+        }
+
+        return persisted;
+    }
+
+    private static bool HasMissingEntries(PersistedRoot root)
+    {
+        static bool HasNull<T>(List<T>? items) => items?.Contains(default!) == true;
+
+        return HasNull(root.Courses)
+            || root.Courses?.Any(course => HasNull(course.Classes)
+                || course.Classes?.Any(cls => HasNull(cls.Students) || HasNull(cls.Assessments) || HasNull(cls.Scores)) == true) == true;
+    }
+
+    /// <summary>Aparta un archivo dañado junto a los datos. Devuelve si ha quedado a salvo.</summary>
+    private bool Quarantine(string path, Exception cause)
+    {
+        var timestamp = DateTime.UtcNow.ToString("yyyyMMddHHmmssfff");
+        var quarantine = $"{path}.corrupt-{timestamp}.json";
+        try
+        {
+            File.Move(path, quarantine, overwrite: true);
+            Console.Error.WriteLine($"[PersistenceService] Corrupt data file detected at '{path}'. Quarantined as '{quarantine}'. Cause: {cause.Message}");
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine($"[PersistenceService] Failed to quarantine corrupt data file '{path}': {ex.Message}");
+            return false;
         }
     }
 
-    void QuarantineCorruptFile(Exception cause)
+    private static void TryDelete(string path)
     {
         try
         {
-            var timestamp = DateTime.UtcNow.ToString("yyyyMMddHHmmssfff");
-            var quarantine = $"{DataPath}.corrupt-{timestamp}.json";
-            File.Copy(DataPath, quarantine, overwrite: true);
-            Console.Error.WriteLine($"[PersistenceService] Corrupt data file detected at '{DataPath}'. Quarantined copy: '{quarantine}'. Cause: {cause.Message}");
+            File.Delete(path);
         }
-        catch (Exception copyEx)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Console.Error.WriteLine($"[PersistenceService] Failed to quarantine corrupt data file '{DataPath}': {copyEx.Message}");
+            Console.Error.WriteLine($"[PersistenceService] Failed to delete '{path}': {ex.Message}");
+        }
+    }
+
+    /// <summary>Contenido de una copia de seguridad, con el mismo formato que el archivo de datos.</summary>
+    public static byte[] CreateBackup(Root root) => JsonSerializer.SerializeToUtf8Bytes(ConvertToPersisted(root), options);
+
+    /// <exception cref="InvalidDataException">El contenido no es una copia de seguridad de la aplicación.</exception>
+    public static Root ReadBackup(byte[] content)
+    {
+        using var stream = new MemoryStream(content);
+        var persisted = Deserialize(stream);
+        if (persisted.Courses == null)
+        {
+            throw new InvalidDataException("El archivo no contiene cursos.");
+        }
+
+        var root = ConvertToDomain(persisted);
+        EnsureCourseTerms(root);
+        return root;
+    }
+
+    /// <summary>Guarda aparte los datos actuales antes de sustituirlos. Devuelve la ruta, o <c>null</c> si no hay datos.</summary>
+    public async Task<string?> KeepCopyBeforeRestore(CancellationToken cancellationToken = default)
+    {
+        await _fileLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (!File.Exists(DataPath))
+            {
+                return null;
+            }
+
+            var copyPath = $"{DataPath}.antes-de-restaurar-{DateTime.UtcNow:yyyyMMddHHmmssfff}.json";
+            File.Copy(DataPath, copyPath);
+            return copyPath;
+        }
+        finally
+        {
+            _fileLock.Release();
         }
     }
 
@@ -272,13 +382,8 @@ public class PersistenceService
         }
     }
 
-    static Root ConvertToDomain(PersistedRoot? persisted)
+    static Root ConvertToDomain(PersistedRoot persisted)
     {
-        if (persisted == null)
-        {
-            return new Root();
-        }
-
         var root = new Root
         {
             Version = string.IsNullOrWhiteSpace(persisted.Version) ? "1.0" : persisted.Version,
@@ -582,7 +687,7 @@ public class PersistenceService
     private sealed class PersistedRoot
     {
         public string? Version { get; set; }
-        public List<PersistedCourse> Courses { get; set; } = new();
+        public List<PersistedCourse>? Courses { get; set; }
     }
 
     private sealed class PersistedCourse
@@ -671,4 +776,16 @@ public class PersistenceService
         set.Add(1);
         return set.Count > 0 ? set.OrderBy(x => x).ToList() : new List<int> { 1, 2, 3 };
     }
+}
+
+public enum LoadOutcome
+{
+    /// <summary>Los datos se cargaron con normalidad, o todavía no había ninguno.</summary>
+    Loaded,
+
+    /// <summary>El archivo de datos faltaba o estaba dañado y se cargó una copia automática.</summary>
+    Recovered,
+
+    /// <summary>El archivo de datos estaba dañado y no había ninguna copia válida: se empieza en vacío.</summary>
+    Unrecoverable
 }
