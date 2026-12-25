@@ -17,6 +17,9 @@ actualizaciones. Microsoft exige que la primera versión se suba a mano.
 | Package/Identity/Publisher | `publisher` |
 | Package/Properties/PublisherDisplayName | `publisherDisplayName` |
 
+`languages: [es-ES]` declara el paquete en español. Necesita una versión de DotnetDeployer que
+admita `msix.languages`; la 1.0.83 lo ignora y lo declara en inglés.
+
 ## 2. Subir la primera versión a mano
 
 ```bash

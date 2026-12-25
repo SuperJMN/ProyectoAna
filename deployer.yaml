@@ -44,6 +44,7 @@ github:
             identityName: PENDIENTE.ProyectoAna
             publisher: CN=PENDIENTE
             publisherDisplayName: PENDIENTE
+            languages: [es-ES]
 
 # Envío automático de actualizaciones a la tienda. Activar cuando la primera
 # versión, que se sube a mano en Partner Center, esté publicada.
