@@ -35,7 +35,10 @@ public static class CriterionWeights
     /// Escala los pesos para que sumen exactamente el 100 % conservando sus proporciones.
     /// Si todos son cero, los reparte por igual.
     /// </summary>
-    public static void AdjustToWhole(IReadOnlyCollection<DynamicCriterion> criteria)
+    public static void AdjustToWhole(IReadOnlyCollection<DynamicCriterion> criteria) => AdjustTo(Whole, criteria);
+
+    /// <summary>Como <see cref="AdjustToWhole"/>, para que los pesos sumen <paramref name="target"/>.</summary>
+    public static void AdjustTo(decimal target, IReadOnlyCollection<DynamicCriterion> criteria)
     {
         if (criteria.Count == 0)
         {
@@ -47,12 +50,12 @@ public static class CriterionWeights
             .Select(criterion => (
                 Criterion: criterion,
                 Share: total > 0m
-                    ? Math.Round(Math.Max(criterion.Weight, 0m) / total, Precision)
-                    : Math.Round(Whole / criteria.Count, Precision)))
+                    ? Math.Round(Math.Max(criterion.Weight, 0m) / total * target, Precision)
+                    : Math.Round(target / criteria.Count, Precision)))
             .ToList();
 
         var largest = shares.MaxBy(entry => entry.Share).Criterion;
-        var roundingError = Whole - shares.Sum(entry => entry.Share);
+        var roundingError = target - shares.Sum(entry => entry.Share);
 
         foreach (var (criterion, share) in shares)
         {

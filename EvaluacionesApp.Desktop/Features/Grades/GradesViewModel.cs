@@ -96,7 +96,6 @@ public partial class GradesViewModel : ReactiveObject, IDisposable
 
         Save = ReactiveCommand.CreateFromTask(ExecuteSave);
         Reload = ReactiveCommand.CreateFromTask(DoReload);
-        RebuildRows = ReactiveCommand.Create(RebuildScoreRows);
         SelectNextStudent = ReactiveCommand.Create(
             () => { SelectedScoreRow = NextScoreRow(); },
             this.WhenAnyValue(x => x.SelectedScoreRow).Select(_ => NextScoreRow() != null));
@@ -108,7 +107,7 @@ public partial class GradesViewModel : ReactiveObject, IDisposable
         scoreRowsCache
             .Connect()
             .ObserveOn(this.scheduler)
-            .Bind(out scoreRows)
+            .SortAndBind(out scoreRows, SortExpressionComparer<ScoreRow>.Ascending(row => row.Position))
             .DisposeMany()
             .Subscribe()
             .DisposeWith(anchors);
@@ -150,8 +149,9 @@ public partial class GradesViewModel : ReactiveObject, IDisposable
             .Publish()
             .RefCount();
 
+        // Sin pasar por un comando: InvokeCommand descartaría la señal si el anterior aún no consta como terminado.
         weightChanges
-            .InvokeCommand(RebuildRows)
+            .Subscribe(_ => RebuildScoreRows())
             .DisposeWith(anchors);
 
         var leafCriteriaChanges = selectedCourseChanges
@@ -163,7 +163,7 @@ public partial class GradesViewModel : ReactiveObject, IDisposable
         leafCriteriaChanges
             .Merge(this.WhenAnyValue(x => x.SelectedClass).Select(_ => Unit.Default))
             .Merge(this.WhenAnyValue(x => x.SelectedTerm).Select(_ => Unit.Default))
-            .InvokeCommand(RebuildRows)
+            .Subscribe(_ => RebuildScoreRows())
             .DisposeWith(anchors);
 
         this.WhenAnyValue(x => x.SelectedClass, x => x.SelectedTerm)
@@ -190,7 +190,7 @@ public partial class GradesViewModel : ReactiveObject, IDisposable
             .RefCount();
 
         studentChanges
-            .InvokeCommand(RebuildRows)
+            .Subscribe(_ => RebuildScoreRows())
             .DisposeWith(anchors);
 
         var assessmentChanges = this.WhenAnyValue(x => x.SelectedClass)
@@ -233,7 +233,6 @@ public partial class GradesViewModel : ReactiveObject, IDisposable
 
     public ReactiveCommand<Unit, Unit> Reload { get; }
     public ReactiveCommand<Unit, Unit> Save { get; }
-    public ReactiveCommand<Unit, Unit> RebuildRows { get; }
     public ReactiveCommand<Unit, Unit> SelectNextStudent { get; }
     public ReactiveCommand<Unit, Unit> OpenCourses { get; }
     public ReactiveCommand<Unit, Unit> OpenClasses { get; }
@@ -291,9 +290,11 @@ public partial class GradesViewModel : ReactiveObject, IDisposable
 
         scoreRowsCache.Edit(cache =>
         {
+            // La caché no conserva el orden de inserción al vaciarla y llenarla de nuevo.
+            var position = 0;
             foreach (var student in cls.Students)
             {
-                var row = new ScoreRow(cls, student, leaves, SelectedTerm, scheduler);
+                var row = new ScoreRow(cls, student, leaves, SelectedTerm, scheduler) { Position = position++ };
                 row.SetCriteria(tree);
                 cache.AddOrUpdate(row);
             }
@@ -586,6 +587,9 @@ public partial class ScoreRow : ReactiveObject, IDisposable
 
         InitializeOAPH();
     }
+
+    /// <summary>Lugar del alumno en la clase.</summary>
+    public int Position { get; init; }
 
     public DynamicStudent Student { get; }
 

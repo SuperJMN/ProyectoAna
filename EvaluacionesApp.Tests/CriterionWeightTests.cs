@@ -38,8 +38,8 @@ public sealed class CriterionWeightTests
         context.Type("50");
 
         Assert.Equal(0.5m, context.Written.Weight);
-        Assert.False(context.ViewModel.HasErrors);
-        Assert.False(context.ViewModel.CanAdjustWeights);
+        Assert.False(context.Row.HasErrors);
+        Assert.False(context.Closing.CanAdjust);
     }
 
     [Theory]
@@ -55,8 +55,8 @@ public sealed class CriterionWeightTests
         context.Type(text);
 
         Assert.Equal(0.2m, context.Written.Weight);
-        Assert.True(context.ViewModel.HasErrors);
-        Assert.NotEmpty(context.ViewModel.GetErrors(nameof(CriteriaViewModel.SelectedWeightText)).Cast<object>());
+        Assert.True(context.Row.HasErrors);
+        Assert.NotEmpty(context.Row.GetErrors(nameof(CriterionRow.WeightText)).Cast<object>());
     }
 
     [Fact]
@@ -72,16 +72,114 @@ public sealed class CriterionWeightTests
     }
 
     [Fact]
-    public void Selecting_another_criterion_discards_the_rejected_text()
+    public void Rejected_weight_is_applied_when_a_sibling_leaves_room()
     {
         using var context = new Context(0.5m, 0.2m);
         context.Type("70");
+        context.Row.Commit.Execute().Subscribe();
+        Assert.Equal("70", context.Row.WeightText);
 
         context.Select("oral");
-
-        Assert.Equal("50", context.ViewModel.SelectedWeightText);
-        Assert.False(context.ViewModel.HasErrors);
+        context.Type("30");
         Assert.Equal(0.2m, context.Written.Weight);
+        context.Row.Commit.Execute().Subscribe();
+
+        context.Select("written");
+        Assert.Equal(0.7m, context.Written.Weight);
+        Assert.False(context.Row.HasErrors);
+    }
+
+    [Fact]
+    public async Task Rejected_weight_can_be_applied_reducing_the_others_in_proportion()
+    {
+        using var context = new Context(0.6m, 0.4m);
+        await context.ViewModel.Rows.OfType<CriterionGroupRow>().First().Add.Execute();
+        context.Row = context.ViewModel.Rows.OfType<CriterionRow>().Single(row => row.StartsEditing);
+        context.Type("20");
+        Assert.True(context.Row.CanReduceOthers);
+
+        await context.Row.ReduceOthers.Execute();
+
+        Assert.Equal(0.48m, context.Oral.Weight);
+        Assert.Equal(0.32m, context.Written.Weight);
+        Assert.Equal(0.2m, context.Row.Criterion.Weight);
+        Assert.False(context.Row.HasErrors);
+        Assert.False(context.Row.CanReduceOthers);
+        Assert.True(context.Store.SaveCount > 0);
+    }
+
+    [Theory]
+    [InlineData("abc")]
+    [InlineData("500")]
+    [InlineData("-5")]
+    public void Impossible_weights_do_not_offer_reducing_the_others(string text)
+    {
+        using var context = new Context(0.5m, 0.2m);
+
+        context.Type(text);
+
+        Assert.False(context.Row.CanReduceOthers);
+    }
+
+    [Fact]
+    public void Final_share_multiplies_the_shares_of_the_branch()
+    {
+        using var context = new Context(0.5m, 0.5m, otherRoot: 0.4m, root: 0.6m);
+
+        Assert.Equal(0.3m, context.Row.FinalShare);
+        Assert.Equal("30 %", context.Row.FinalShareText);
+
+        context.Select("exam");
+        context.Type("40");
+
+        context.Select("written");
+        Assert.Equal("25 %", context.Row.FinalShareText);
+    }
+
+    [Fact]
+    public void Closing_row_reports_what_is_missing()
+    {
+        using var context = new Context(0.5m, 0.2m);
+        Assert.Equal("Suma 70 %: falta un 30 %", context.Closing.SumText);
+
+        context.Type("50");
+
+        Assert.Equal("Suma 100 % ✓", context.Closing.SumText);
+    }
+
+    [Fact]
+    public void Name_is_edited_in_the_row_and_never_left_empty()
+    {
+        using var context = new Context(0.5m, 0.5m);
+        context.Row.Name = "Prueba escrita";
+        context.Row.Commit.Execute().Subscribe();
+        Assert.Equal("Prueba escrita", context.Written.Name);
+
+        context.Row.Name = "P";
+        context.Row.Name = string.Empty;
+        Assert.True(context.Row.HasErrors);
+        Assert.Equal("Prueba escrita", context.Written.Name);
+
+        context.Row.Commit.Execute().Subscribe();
+        Assert.Equal("Prueba escrita", context.Row.Name);
+        Assert.False(context.Row.HasErrors);
+    }
+
+    [Fact]
+    public async Task Collapsed_criteria_hide_their_rows_and_stay_collapsed_after_changes()
+    {
+        using var context = new Context(0.5m, 0.5m);
+        context.Select("exam");
+
+        await context.Row.ToggleExpanded.Execute();
+        Assert.Equal(2, context.ViewModel.Rows.Count(row => row.IsVisible));
+
+        await context.ViewModel.AddRootCriterion.Execute();
+        Assert.Equal(3, context.ViewModel.Rows.Count(row => row.IsVisible));
+
+        context.Select("exam");
+        await context.Row.AddChild.Execute();
+        Assert.All(context.ViewModel.Rows, row => Assert.True(row.IsVisible));
     }
 
     [Fact]
@@ -93,7 +191,7 @@ public sealed class CriterionWeightTests
         context.Type("61");
 
         Assert.Equal(0.6m, context.Exam.Weight);
-        Assert.True(context.ViewModel.HasErrors);
+        Assert.True(context.Row.HasErrors);
     }
 
     [Fact]
@@ -105,7 +203,7 @@ public sealed class CriterionWeightTests
         context.Type("100");
 
         Assert.Equal(1m, context.Exam.Weight);
-        Assert.False(context.ViewModel.HasErrors);
+        Assert.False(context.Row.HasErrors);
     }
 
     [Fact]
@@ -114,9 +212,9 @@ public sealed class CriterionWeightTests
         using var context = new Context(0.5m, 0.2m);
         context.Select("exam");
 
-        await context.ViewModel.AddChildCriterion.Execute();
+        await context.Row.AddChild.Execute();
 
-        Assert.Equal(0.3m, context.ViewModel.SelectedNode!.Criterion.Weight);
+        Assert.Equal(0.3m, context.ViewModel.Rows.OfType<CriterionRow>().Single(row => row.StartsEditing).Criterion.Weight);
         Assert.Equal(1m, CriterionWeights.Total(context.Exam.Children));
     }
 
@@ -127,7 +225,7 @@ public sealed class CriterionWeightTests
 
         await context.ViewModel.AddRootCriterion.Execute();
 
-        Assert.Equal(0m, context.ViewModel.SelectedNode!.Criterion.Weight);
+        Assert.Equal(0m, context.ViewModel.Rows.OfType<CriterionRow>().Single(row => row.StartsEditing).Criterion.Weight);
     }
 
     [Fact]
@@ -135,14 +233,14 @@ public sealed class CriterionWeightTests
     {
         using var context = new Context(1m, 0.8m);
         Assert.Equal(0.8m, context.Written.Weight);
-        Assert.True(context.ViewModel.CanAdjustWeights);
+        Assert.True(context.Closing.CanAdjust);
 
         context.Type("90");
         Assert.Equal(0.8m, context.Written.Weight);
 
         context.Type("60");
         Assert.Equal(0.6m, context.Written.Weight);
-        Assert.False(context.ViewModel.HasErrors);
+        Assert.False(context.Row.HasErrors);
     }
 
     [Fact]
@@ -150,12 +248,12 @@ public sealed class CriterionWeightTests
     {
         using var context = new Context(1m, 0.6m);
 
-        await context.ViewModel.AdjustWeights.Execute();
+        await context.Closing.Adjust.Execute();
 
         Assert.Equal(0.625m, context.Oral.Weight);
         Assert.Equal(0.375m, context.Written.Weight);
-        Assert.False(context.ViewModel.CanAdjustWeights);
-        Assert.True(CriterionWeights.TryParsePercent(context.ViewModel.SelectedWeightText, out var shown));
+        Assert.False(context.Closing.CanAdjust);
+        Assert.True(CriterionWeights.TryParsePercent(context.Row.WeightText, out var shown));
         Assert.Equal(0.375m, shown);
         Assert.True(context.Store.SaveCount > 0);
     }
@@ -239,6 +337,11 @@ public sealed class CriterionWeightTests
 
         public CriteriaViewModel ViewModel { get; }
 
+        public CriterionRow Row { get; set; } = null!;
+
+        // Cierre del grupo de Oral y Escrito.
+        public CriterionGroupRow Closing => ViewModel.Rows.OfType<CriterionGroupRow>().First();
+
         public Desktop.Dynamic.DynamicCriterion Exam => Store.Root.Courses.Single().Criteria.Single(c => c.Id == "exam");
 
         public Desktop.Dynamic.DynamicCriterion Oral => Exam.Children.Single(c => c.Id == "oral");
@@ -247,18 +350,16 @@ public sealed class CriterionWeightTests
 
         public void Select(string id)
         {
-            ViewModel.SelectedNode = ViewModel.Criteria
-                .SelectMany(node => node.SelfAndDescendants())
-                .Single(node => node.Id == id);
+            Row = ViewModel.Rows.OfType<CriterionRow>().Single(row => row.Criterion.Id == id);
         }
 
         // Como en la interfaz: el texto cambia con cada pulsación.
         public void Type(string text)
         {
-            ViewModel.SelectedWeightText = string.Empty;
+            Row.WeightText = string.Empty;
             for (var length = 1; length <= text.Length; length++)
             {
-                ViewModel.SelectedWeightText = text[..length];
+                Row.WeightText = text[..length];
             }
         }
 

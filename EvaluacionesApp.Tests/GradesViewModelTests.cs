@@ -673,6 +673,26 @@ public class GradesViewModelTests
     }
 
     [Fact]
+    public async Task Students_keep_their_order_when_the_rows_are_rebuilt()
+    {
+        var root = CreateRoot();
+        root.Courses[0].Classes[0].Students = Enumerable.Range(1, 6)
+            .Select(i => new Student { Id = $"s{i}", LastName = $"Apellido {i}" })
+            .ToList();
+        using var store = RecordingSchoolStore.FromDomain(root);
+        using var viewModel = new GradesViewModel(store, ImmediateScheduler.Instance, TimeSpan.Zero);
+        await viewModel.Initialization;
+        var expected = viewModel.SelectedClass!.Students.Select(student => student.Id).ToList();
+        Assert.Equal(expected, viewModel.ScoreRows.Select(row => row.Student.Id));
+
+        await viewModel.Reload.Execute();
+        Assert.Equal(expected, viewModel.ScoreRows.Select(row => row.Student.Id));
+
+        await viewModel.Reload.Execute();
+        Assert.Equal(expected, viewModel.ScoreRows.Select(row => row.Student.Id));
+    }
+
+    [Fact]
     public async Task Total_matches_visible_subtotals_when_scores_are_missing()
     {
         var scheduler = new TestScheduler();

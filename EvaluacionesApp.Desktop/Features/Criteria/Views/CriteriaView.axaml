@@ -4,15 +4,77 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              mc:Ignorable="d" d:DesignWidth="900" d:DesignHeight="600"
              x:Class="EvaluacionesApp.Desktop.Features.Criteria.CriteriaView"
-             x:Name="CriteriaViewRoot"
+             xmlns:input="clr-namespace:EvaluacionesApp.Desktop.Controls"
+             xmlns:converters="clr-namespace:Avalonia.Controls.Converters;assembly=Avalonia.Controls"
              xmlns:vm="clr-namespace:EvaluacionesApp.Desktop.Features.Criteria"
              x:DataType="vm:CriteriaViewModel">
+  <UserControl.Resources>
+    <converters:MarginMultiplierConverter x:Key="DepthToMargin" Indent="20" Left="True"/>
+  </UserControl.Resources>
+  <UserControl.Styles>
+    <Style Selector="Border.row">
+      <Setter Property="BorderBrush" Value="{DynamicResource SystemControlForegroundBaseLowBrush}"/>
+      <Setter Property="BorderThickness" Value="0,0,0,1"/>
+      <Setter Property="Padding" Value="4"/>
+    </Style>
+    <Style Selector="TextBox.name">
+      <Setter Property="BorderBrush" Value="Transparent"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style Selector="TextBox.group">
+      <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+    <Style Selector="TextBox.weight">
+      <Setter Property="Width" Value="80"/>
+      <Setter Property="TextAlignment" Value="Right"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <!-- El motivo se muestra debajo de la fila, donde cabe entero. -->
+    <Style Selector="Border.row DataValidationErrors">
+      <Setter Property="ErrorTemplate">
+        <DataTemplate x:DataType="x:Object">
+          <Panel/>
+        </DataTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="Button.quiet">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Padding" Value="6"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="TextBlock.sum">
+      <Setter Property="Foreground" Value="{DynamicResource SystemControlErrorTextForegroundBrush}"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style Selector="TextBlock.sum.whole">
+      <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseMediumBrush}"/>
+    </Style>
+    <Style Selector="TextBlock.share">
+      <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseMediumBrush}"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="TextBlock.wide">
+      <Setter Property="Width" Value="110"/>
+      <Setter Property="TextAlignment" Value="Right"/>
+    </Style>
+    <Style Selector=":is(Control).narrow">
+      <Setter Property="IsVisible" Value="False"/>
+    </Style>
+    <ContainerQuery Name="criteria-table" Query="max-width:520">
+      <Style Selector=":is(Control).wide">
+        <Setter Property="IsVisible" Value="False"/>
+      </Style>
+      <Style Selector=":is(Control).narrow">
+        <Setter Property="IsVisible" Value="True"/>
+      </Style>
+    </ContainerQuery>
+  </UserControl.Styles>
   <ScrollViewer HorizontalScrollBarVisibility="Disabled"
                 VerticalScrollBarVisibility="Auto">
-    <FlexPanel Direction="Column"
-               Gap="12"
-               Margin="8"
-               AlignItems="Stretch">
+    <StackPanel Spacing="12"
+                Margin="8">
       <BootstrapGridPanel MaxColumns="12"
                           Gutter="8"
                           FluidContainer="True">
@@ -47,7 +109,7 @@
       <FlexPanel Wrap="Wrap"
                  Gap="8"
                  AlignItems="Center">
-        <EnhancedButton Content="Nuevo criterio raíz"
+        <EnhancedButton Content="Añadir criterio"
                         Icon="{Icon mdi-shape-plus-outline}"
                         Classes="Primary"
                         Command="{Binding AddRootCriterion}"
@@ -60,119 +122,133 @@
             <MenuFlyout ItemsSource="{Binding CopyFeature.CopyCriteriaMenu}" ItemContainerTheme="{StaticResource MenuViewMenuItem}" />
           </Button.Flyout>
         </EnhancedButton>
-        <EnhancedButton Content="Eliminar"
-                        Icon="{Icon mdi-delete-outline}"
-                        Classes="Destructive"
-                        Command="{Binding DeleteCriterion}"
-                        IsVisible="{Binding ShowDeleteCriterionAction}"/>
       </FlexPanel>
 
-      <BootstrapGridPanel MaxColumns="12"
-                          Gutter="12"
-                          FluidContainer="True">
-        <Card Header="Criterios del trimestre"
-              BootstrapGridPanel.Col="12"
-              BootstrapGridPanel.ColLg="5">
-          <Panel MinHeight="260">
-            <TreeView ItemsSource="{Binding Criteria}"
-                      SelectedItem="{Binding SelectedNode}"
-                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                      IsVisible="{Binding !HasNoCriteriaForSelectedTerm}">
-              <TreeView.ItemTemplate>
-                <TreeDataTemplate ItemsSource="{Binding Children}">
-                  <WrapGrid ColumnSpacing="8"
-                            RowSpacing="8">
-                    <TextBlock TextWrapping="Wrap"
-                               VerticalAlignment="Center"
-                               WrapGrid.PreferredWidth="*"
-                               WrapGrid.WrapMinWidth="120"
-                               WrapGrid.FillWidth="*">
-                      <TextBlock.Text>
-                        <MultiBinding StringFormat="{}{0} ({1:0.## %})">
-                          <Binding Path="Name"/>
-                          <Binding Path="Criterion.Weight"/>
-                        </MultiBinding>
-                      </TextBlock.Text>
-                    </TextBlock>
-                    <EnhancedButton Content="Añadir subcriterio"
-                                    Icon="{Icon mdi-file-tree-outline}"
-                                    Classes="Secondary"
-                                    Command="{Binding ElementName=CriteriaViewRoot, Path=DataContext.AddChildCriterionToNode}"
-                                    CommandParameter="{Binding}"
-                                    WrapGrid.PreferredWidth="Auto"
-                                    WrapGrid.FillWidth="*"/>
-                  </WrapGrid>
-                </TreeDataTemplate>
-              </TreeView.ItemTemplate>
-            </TreeView>
-            <FlexPanel Direction="Column"
-                       Margin="12"
-                       Gap="12"
-                       AlignItems="Center"
-                       HorizontalAlignment="Center"
-                       VerticalAlignment="Center"
-                       IsVisible="{Binding HasNoCriteriaForSelectedTerm}">
-              <TextBlock Text="Sin criterios para este trimestre"
-                         TextAlignment="Center"/>
-              <TextBlock Text="Crea el primer criterio raíz para empezar a evaluar esta parte del curso."
-                         TextWrapping="Wrap"
-                         TextAlignment="Center"
-                         MaxWidth="360"/>
-              <EnhancedButton Content="Nuevo criterio raíz"
-                              Icon="{Icon mdi-shape-plus-outline}"
-                              Classes="Primary"
-                              Command="{Binding AddRootCriterion}"
-                              IsVisible="{Binding ShowAddRootCriterionAction}"/>
-            </FlexPanel>
-          </Panel>
-        </Card>
-
-        <Card Header="Datos del criterio"
-              IsVisible="{Binding HasSelectedCriterion}"
-              BootstrapGridPanel.Col="12"
-              BootstrapGridPanel.ColLg="7">
-          <FlexPanel Direction="Column"
-                     Gap="10"
-                     AlignItems="Stretch">
-            <BootstrapGridPanel MaxColumns="12"
-                                Gutter="8"
-                                FluidContainer="True">
-              <TextBlock Text="Nombre:"
-                         VerticalAlignment="Center"
-                         BootstrapGridPanel.Col="12"
-                         BootstrapGridPanel.ColMd="2"/>
-              <TextBox x:Name="NameTextBox"
-                       TextInputOptions.ContentType="Normal"
-                       TextInputOptions.ReturnKeyType="Next"
-                       Text="{Binding SelectedNode.Criterion.Name}"
-                       BootstrapGridPanel.Col="12"
-                       BootstrapGridPanel.ColMd="10"/>
-              <TextBlock Text="Peso (%):"
-                         VerticalAlignment="Center"
-                         BootstrapGridPanel.Col="12"
-                         BootstrapGridPanel.ColMd="2"/>
-              <TextBox x:Name="WeightTextBox"
-                       TextInputOptions.ContentType="Number"
-                       TextInputOptions.ReturnKeyType="Done"
-                       Text="{Binding SelectedWeightText}"
-                       BootstrapGridPanel.Col="12"
-                       BootstrapGridPanel.ColMd="10"/>
-            </BootstrapGridPanel>
-            <TextBlock Text="{Binding WeightSummary}"
-                       TextWrapping="Wrap"/>
-            <EnhancedButton Content="Ajustar al 100 %"
-                            Icon="{Icon mdi-scale-balance}"
-                            Classes="Secondary"
-                            HorizontalAlignment="Left"
-                            ToolTip.Tip="Reparte el 100 % conservando las proporciones actuales"
-                            Command="{Binding AdjustWeights}"
-                            IsVisible="{Binding CanAdjustWeights}"/>
-            <TextBlock Text="No se permite borrar un criterio con subcriterios."
-                       TextWrapping="Wrap"
-                       IsVisible="{Binding SelectedCriterionHasChildren}"/>
-          </FlexPanel>
-        </Card>
-      </BootstrapGridPanel>
-    </FlexPanel>
+      <Panel MinHeight="260">
+        <StackPanel Container.Name="criteria-table"
+                    Container.Sizing="Width"
+                    input:EntryNavigation.IsEnabled="True"
+                    IsVisible="{Binding !HasNoCriteriaForSelectedTerm}">
+          <Border Classes="row">
+            <Grid ColumnDefinitions="*,Auto,Auto,36" ColumnSpacing="4">
+              <TextBlock Classes="share" Text="Criterio" Margin="46,0,0,0"/>
+              <TextBlock Classes="share" Grid.Column="1" Width="80" Text="Peso" TextAlignment="Right"
+                         ToolTip.Tip="Porcentaje dentro de su grupo"/>
+              <TextBlock Classes="share wide" Grid.Column="2" Text="En la nota final"/>
+            </Grid>
+          </Border>
+          <ItemsControl ItemsSource="{Binding Rows}">
+            <ItemsControl.DataTemplates>
+              <DataTemplate DataType="vm:CriterionRow">
+                <Border Classes="row" IsVisible="{Binding IsVisible}">
+                  <StackPanel Margin="{Binding Depth, Converter={StaticResource DepthToMargin}}">
+                    <Grid ColumnDefinitions="32,*,Auto,Auto,36" ColumnSpacing="4">
+                      <Button Classes="quiet"
+                              Command="{Binding ToggleExpanded}"
+                              IsVisible="{Binding HasChildren}"
+                              AutomationProperties.Name="Plegar o desplegar">
+                        <Panel>
+                          <ContentControl Content="{Icon mdi-chevron-down}" IsVisible="{Binding IsExpanded}"/>
+                          <ContentControl Content="{Icon mdi-chevron-right}" IsVisible="{Binding !IsExpanded}"/>
+                        </Panel>
+                      </Button>
+                      <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBox Classes="name"
+                                 Classes.group="{Binding HasChildren}"
+                                 Text="{Binding Name}"
+                                 TextInputOptions.ReturnKeyType="Next"
+                                 AutomationProperties.Name="Nombre del criterio"
+                                 input:TextBoxEditing.CommitCommand="{Binding Commit}"
+                                 input:TextBoxEditing.StartsEditing="{Binding StartsEditing}"/>
+                        <TextBlock Classes="share narrow" FontSize="12" Margin="12,0,0,2"
+                                   Text="{Binding FinalShareText, StringFormat='{}{0} de la nota'}" TextWrapping="Wrap"/>
+                      </StackPanel>
+                      <TextBox Grid.Column="2"
+                               Classes="weight"
+                               Text="{Binding WeightText}"
+                               TextInputOptions.ContentType="Number"
+                               TextInputOptions.ReturnKeyType="Next"
+                               AutomationProperties.Name="Peso en porcentaje"
+                               input:TextBoxEditing.SelectsAllOnFocus="True"
+                               input:TextBoxEditing.CommitCommand="{Binding Commit}">
+                        <TextBox.InnerRightContent>
+                          <TextBlock Text="%" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        </TextBox.InnerRightContent>
+                      </TextBox>
+                      <TextBlock Classes="share wide" Grid.Column="3" Text="{Binding FinalShareText}"/>
+                      <Button Grid.Column="4"
+                              Classes="quiet"
+                              HorizontalAlignment="Right"
+                              Content="{Icon mdi-dots-horizontal}"
+                              AutomationProperties.Name="Más acciones">
+                        <Button.Flyout>
+                          <MenuFlyout Placement="BottomEdgeAlignedRight">
+                            <MenuItem Header="Añadir subcriterio" Command="{Binding AddChild}"/>
+                            <MenuItem Header="Eliminar" Command="{Binding Delete}" IsVisible="{Binding !HasChildren}"/>
+                            <MenuItem Header="Para eliminarlo, quita antes sus subcriterios" IsEnabled="False" IsVisible="{Binding HasChildren}"/>
+                          </MenuFlyout>
+                        </Button.Flyout>
+                      </Button>
+                    </Grid>
+                    <FlexPanel Wrap="Wrap"
+                               Gap="8"
+                               AlignItems="Center"
+                               Margin="52,4,0,4"
+                               input:AutoScroll.WhenShown="True"
+                               IsVisible="{Binding Message, Converter={x:Static ObjectConverters.IsNotNull}}">
+                      <TextBlock Text="{Binding Message}"
+                                 TextWrapping="Wrap"
+                                 Foreground="{DynamicResource SystemControlErrorTextForegroundBrush}"/>
+                      <Button Content="Reducir los demás en proporción"
+                              Command="{Binding ReduceOthers}"
+                              IsVisible="{Binding CanReduceOthers}"/>
+                    </FlexPanel>
+                  </StackPanel>
+                </Border>
+              </DataTemplate>
+              <DataTemplate DataType="vm:CriterionGroupRow">
+                <Border Classes="row" IsVisible="{Binding IsVisible}">
+                  <FlexPanel Wrap="Wrap"
+                             Gap="8"
+                             AlignItems="Center"
+                             JustifyContent="SpaceBetween"
+                             Margin="{Binding Depth, Converter={StaticResource DepthToMargin}}">
+                    <HyperlinkButton Content="{Binding AddText, StringFormat='+ {0}'}"
+                                     Margin="32,0,0,0"
+                                     Command="{Binding Add}"/>
+                    <StackPanel Orientation="Horizontal" Spacing="8" Margin="8,0">
+                      <TextBlock Classes="sum" Classes.whole="{Binding IsWhole}" Text="{Binding SumText}"/>
+                      <Button Content="Ajustar al 100 %"
+                              ToolTip.Tip="Reparte el 100 % conservando las proporciones actuales"
+                              Command="{Binding Adjust}"
+                              IsVisible="{Binding CanAdjust}"/>
+                    </StackPanel>
+                  </FlexPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.DataTemplates>
+          </ItemsControl>
+        </StackPanel>
+      <FlexPanel Direction="Column"
+                 Margin="12"
+                 Gap="12"
+                 AlignItems="Center"
+                 HorizontalAlignment="Center"
+                 VerticalAlignment="Center"
+                 IsVisible="{Binding HasNoCriteriaForSelectedTerm}">
+        <TextBlock Text="Sin criterios para este trimestre"
+                   TextAlignment="Center"/>
+        <TextBlock Text="Añade el primer criterio para empezar a evaluar esta parte del curso."
+                   TextWrapping="Wrap"
+                   TextAlignment="Center"
+                   MaxWidth="360"/>
+        <EnhancedButton Content="Añadir criterio"
+                        Icon="{Icon mdi-shape-plus-outline}"
+                        Classes="Primary"
+                        Command="{Binding AddRootCriterion}"
+                        IsVisible="{Binding ShowAddRootCriterionAction}"/>
+      </FlexPanel>
+      </Panel>
+    </StackPanel>
   </ScrollViewer>
 </UserControl>

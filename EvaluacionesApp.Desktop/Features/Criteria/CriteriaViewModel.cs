@@ -16,8 +16,6 @@ using EvaluacionesApp.Desktop.Persistence;
 using EvaluacionesApp.Desktop.ViewModels;
 using ReactiveUI;
 using ReactiveUI.SourceGenerators;
-using ReactiveUI.Validation.Extensions;
-using ReactiveUI.Validation.Helpers;
 using Zafiro.Avalonia.Dialogs;
 using Zafiro.UI;
 using Zafiro.UI.Shell.Utils;
@@ -25,7 +23,7 @@ using Zafiro.UI.Shell.Utils;
 namespace EvaluacionesApp.Desktop.Features.Criteria;
 
 [Section(name: "Criteria", icon: "mdi-file-tree-outline", sortIndex: 5, FriendlyName = "Criterios")]
-public partial class CriteriaViewModel : ReactiveValidationObject, IDisposable
+public partial class CriteriaViewModel : ReactiveObject, IDisposable
 {
     private readonly CompositeDisposable anchors = new();
     private readonly IDialog dialogService;
@@ -34,17 +32,12 @@ public partial class CriteriaViewModel : ReactiveValidationObject, IDisposable
     private readonly CriteriaCopyFeatureViewModel copyFeature;
     private readonly DynamicRoot root;
     private readonly IScheduler scheduler;
-    private string? criterionIdToSelectAfterRebuild;
+    private readonly HashSet<string> collapsedCriterionIds = [];
+    private readonly SerialDisposable rowsLifetime = new();
+    private string? criterionIdToEditAfterRebuild;
 
     [Reactive] private DynamicCourse? selectedCourse;
-    [Reactive] private ScopedCriterionNode? selectedNode;
     [Reactive] private int selectedTerm = 1;
-    private bool selectedCriterionNameValid = true;
-    private bool selectedCriterionWeightValid = true;
-    private string selectedWeightText = string.Empty;
-    private string? selectedWeightError;
-    private decimal weightBeforeEditing;
-    private bool isApplyingWeightText;
 
     public CriteriaViewModel(
         IDynamicSchoolStore store,
@@ -87,10 +80,12 @@ public partial class CriteriaViewModel : ReactiveValidationObject, IDisposable
         var criteriaCollection = new ObservableCollection<ScopedCriterionNode>();
         Criteria = new ReadOnlyObservableCollection<ScopedCriterionNode>(criteriaCollection);
 
+        var rowsCollection = new ObservableCollection<ICriteriaRow>();
+        Rows = new ReadOnlyObservableCollection<ICriteriaRow>(rowsCollection);
+        rowsLifetime.DisposeWith(anchors);
+
         void RebuildCriteria(DynamicCourse? course, int term)
         {
-            var selectionId = criterionIdToSelectAfterRebuild ?? SelectedNode?.Criterion.Id;
-            criterionIdToSelectAfterRebuild = null;
             criteriaCollection.Clear();
             if (course != null)
             {
@@ -101,12 +96,8 @@ public partial class CriteriaViewModel : ReactiveValidationObject, IDisposable
                     criteriaCollection.Add(node);
             }
 
-            SelectedNode = selectionId == null
-                ? criteriaCollection.FirstOrDefault()
-                : FindNode(criteriaCollection, selectionId) ?? criteriaCollection.FirstOrDefault();
-
+            RebuildRows(rowsCollection);
             RaiseCriteriaActionStateChanged();
-            RaiseSelectedCriterionStateChanged();
         }
 
         // Rebuild when course or term changes
@@ -124,12 +115,6 @@ public partial class CriteriaViewModel : ReactiveValidationObject, IDisposable
             .Switch()
             .ObserveOn(this.scheduler)
             .Subscribe(_ => RebuildCriteria(SelectedCourse, SelectedTerm))
-            .DisposeWith(anchors);
-
-        // Auto-select first criterion when collection changes
-        this.WhenAnyValue(x => x.Criteria.Count)
-            .Where(count => count > 0 && SelectedNode == null)
-            .Subscribe(_ => SelectedNode = Criteria.FirstOrDefault())
             .DisposeWith(anchors);
 
         // Auto-save when criteria in selected course change
@@ -166,56 +151,8 @@ public partial class CriteriaViewModel : ReactiveValidationObject, IDisposable
             .DisposeWith(anchors);
 
         var hasCourse = this.WhenAnyValue(x => x.SelectedCourse).Select(c => c != null);
-        var selectedCriterionStateChanged = this.WhenAnyValue(x => x.SelectedNode)
-            .Select(_ => Unit.Default)
-            .Merge(this.WhenAnyValue(x => x.SelectedCourse)
-                .Select(course => course?.CriteriaChanges
-                    .MergeManyChangeSets(c => c.SelfAndDescendants())
-                    .Select(_ => Unit.Default) ?? Observable.Empty<Unit>())
-                .Switch())
-            .ObserveOn(this.scheduler);
-
-        selectedCriterionStateChanged
-            .Subscribe(_ => RaiseSelectedCriterionStateChanged())
-            .DisposeWith(anchors);
-
-        var hasCriterion = selectedCriterionStateChanged
-            .Select(_ => HasSelectedCriterion)
-            .StartWith(HasSelectedCriterion)
-            .DistinctUntilChanged();
-
-        var canDeleteCriterion = selectedCriterionStateChanged
-            .Select(_ => SelectedCriterionCanBeDeleted)
-            .StartWith(SelectedCriterionCanBeDeleted)
-            .DistinctUntilChanged();
-
         AddRootCriterion = ReactiveCommand.CreateFromTask(DoAddRootCriterion, hasCourse);
-        AddChildCriterion = ReactiveCommand.CreateFromTask(DoAddChildCriterion, hasCriterion);
-        AddChildCriterionToNode = ReactiveCommand.CreateFromTask<ScopedCriterionNode>(DoAddChildCriterion, hasCourse);
-        DeleteCriterion = ReactiveCommand.CreateFromTask(DoDeleteCriterion, canDeleteCriterion);
-        this.ValidationRule(x => x.SelectedCriterionNameValid, isValid => isValid, "El nombre del criterio no puede estar vacio");
-        this.ValidationRule(x => x.SelectedCriterionWeightValid, isValid => isValid, "El peso del criterio no puede ser negativo");
-        this.ValidationRule(
-            x => x.SelectedWeightText,
-            this.WhenAnyValue(x => x.SelectedWeightError),
-            error => error == null,
-            error => error ?? string.Empty);
-        ObserveSelectedCriterionChanges()
-            .Subscribe(UpdateSelectedCriterionValidation)
-            .DisposeWith(anchors);
-        this.WhenAnyValue(x => x.SelectedNode)
-            .Select(node => node == null
-                ? Observable.Return(Unit.Default)
-                : node.Criterion.WhenAnyValue(x => x.Weight).Select(_ => Unit.Default))
-            .Switch()
-            .Where(_ => !isApplyingWeightText)
-            .Subscribe(_ => ShowSelectedWeight())
-            .DisposeWith(anchors);
-        AdjustWeights = ReactiveCommand.CreateFromTask(DoAdjustWeights, this.WhenAnyValue(x => x.CanAdjustWeights));
-        AdjustWeights.ThrownExceptions
-            .Subscribe(ex => _ = this.notifications.Show("No se pudieron guardar los criterios", ex.Message))
-            .DisposeWith(anchors);
-        Save = ReactiveCommand.CreateFromTask(ExecuteSave, ValidationContext.Valid);
+        Save = ReactiveCommand.CreateFromTask(ExecuteSave);
         Save.ThrownExceptions
             .Subscribe(ex => _ = this.notifications.Show("No se pudieron guardar los criterios", ex.Message))
             .DisposeWith(anchors);
@@ -250,6 +187,9 @@ public partial class CriteriaViewModel : ReactiveValidationObject, IDisposable
 
     public ReadOnlyObservableCollection<ScopedCriterionNode> Criteria { get; }
 
+    /// <summary>Criterios del trimestre en el orden en que se muestran, con el cierre de cada grupo.</summary>
+    public ReadOnlyObservableCollection<ICriteriaRow> Rows { get; }
+
     public ReadOnlyObservableCollection<DynamicCourse> Courses { get; }
 
     public ReadOnlyObservableCollection<int> Terms { get; }
@@ -264,101 +204,12 @@ public partial class CriteriaViewModel : ReactiveValidationObject, IDisposable
 
     public bool ShowCopyCriteriaAction => SelectedCourse != null && !HasNoCriteriaForSelectedTerm && HasCopyCriteriaTargets;
 
-    public bool HasSelectedCriterion => SelectedNode?.Criterion != null;
-
-    public bool ShowAddChildCriterionAction => HasSelectedCriterion;
-
-    public bool SelectedCriterionHasChildren => SelectedNode?.Criterion.Children.Count > 0;
-
-    public bool SelectedCriterionCanBeDeleted => SelectedNode?.Criterion.Children.Count == 0;
-
-    public bool ShowDeleteCriterionAction => SelectedCriterionCanBeDeleted;
-
     public ReactiveCommand<Unit, Unit> AddRootCriterion { get; }
-    public ReactiveCommand<Unit, Unit> AddChildCriterion { get; }
-    public ReactiveCommand<ScopedCriterionNode, Unit> AddChildCriterionToNode { get; }
-    public ReactiveCommand<Unit, Unit> DeleteCriterion { get; }
     public ReactiveCommand<Unit, Unit> Save { get; }
-    public ReactiveCommand<Unit, Unit> AdjustWeights { get; }
 
-    /// <summary>
-    /// Peso del criterio seleccionado, en porcentaje. Solo llega al criterio si es válido;
-    /// si no, el criterio conserva el peso que tenía antes de empezar a escribir.
-    /// </summary>
-    public string SelectedWeightText
-    {
-        get => selectedWeightText;
-        set
-        {
-            var text = value ?? string.Empty;
-            if (text == selectedWeightText)
-            {
-                return;
-            }
-
-            this.RaiseAndSetIfChanged(ref selectedWeightText, text);
-            ApplySelectedWeightText();
-        }
-    }
-
-    public string? SelectedWeightError
-    {
-        get => selectedWeightError;
-        private set => this.RaiseAndSetIfChanged(ref selectedWeightError, value);
-    }
-
-    public string WeightSummary
-    {
-        get
-        {
-            var siblings = GetSelectedSiblings();
-            if (siblings.Count == 0)
-            {
-                return string.Empty;
-            }
-
-            var total = CriterionWeights.Total(siblings);
-            var parentName = SelectedNode!.Criterion.Parent?.Name;
-            var group = parentName == null ? "Los criterios raíz del trimestre" : $"Los subcriterios de «{parentName}»";
-            var sum = $"{group} suman {CriterionWeights.ToPercentText(total)} %";
-
-            if (CriterionWeights.IsWhole(total))
-            {
-                return $"{sum}.";
-            }
-
-            var difference = CriterionWeights.ToPercentText(Math.Abs(CriterionWeights.Whole - total));
-            return total > CriterionWeights.Whole
-                ? $"{sum}: sobra un {difference} %."
-                : $"{sum}: falta un {difference} %.";
-        }
-    }
-
-    public bool CanAdjustWeights
-    {
-        get
-        {
-            var siblings = GetSelectedSiblings();
-            return siblings.Count > 0 && !CriterionWeights.IsWhole(CriterionWeights.Total(siblings));
-        }
-    }
-
-    public bool SelectedCriterionNameValid
-    {
-        get => selectedCriterionNameValid;
-        private set => this.RaiseAndSetIfChanged(ref selectedCriterionNameValid, value);
-    }
-
-    public bool SelectedCriterionWeightValid
-    {
-        get => selectedCriterionWeightValid;
-        private set => this.RaiseAndSetIfChanged(ref selectedCriterionWeightValid, value);
-    }
-
-    public new void Dispose()
+    public void Dispose()
     {
         anchors.Dispose();
-        base.Dispose();
     }
 
     private async Task DoAddRootCriterion()
@@ -374,22 +225,17 @@ public partial class CriteriaViewModel : ReactiveValidationObject, IDisposable
             ClassId = string.Empty,
             Term = SelectedTerm
         };
-        criterionIdToSelectAfterRebuild = model.Id;
+        criterionIdToEditAfterRebuild = model.Id;
         SelectedCourse.AddCriterion(model);
         await ExecuteSave();
     }
 
-    private Task DoAddChildCriterion()
+    private async Task DoAddChildCriterion(ScopedCriterionNode node)
     {
-        return DoAddChildCriterion(SelectedNode);
-    }
+        if (SelectedCourse == null) return;
 
-    private async Task DoAddChildCriterion(ScopedCriterionNode? selectedNode)
-    {
-        if (SelectedCourse == null || selectedNode?.Criterion == null) return;
-
-        var parent = selectedNode.Criterion;
-        if (selectedNode.Children.Count == 0)
+        var parent = node.Criterion;
+        if (node.Children.Count == 0)
         {
             var assessments = FindCriterionAssessments(SelectedCourse, parent);
             var scoredCount = assessments.Count(assessment => assessment.Score.HasValue);
@@ -416,7 +262,8 @@ public partial class CriteriaViewModel : ReactiveValidationObject, IDisposable
             ClassId = string.IsNullOrWhiteSpace(parent.ClassId) ? string.Empty : parent.ClassId,
             Term = parent.Term ?? SelectedTerm
         };
-        criterionIdToSelectAfterRebuild = model.Id;
+        criterionIdToEditAfterRebuild = model.Id;
+        collapsedCriterionIds.Remove(parent.Id);
         parent.AddChild(model);
         await ExecuteSave();
     }
@@ -444,11 +291,10 @@ public partial class CriteriaViewModel : ReactiveValidationObject, IDisposable
         }
     }
 
-    private async Task DoDeleteCriterion()
+    private async Task DoDeleteCriterion(ScopedCriterionNode node)
     {
-        if (SelectedCourse == null || SelectedNode?.Criterion == null) return;
-
-        var criterion = SelectedNode.Criterion;
+        var criterion = node.Criterion;
+        if (SelectedCourse == null || criterion.Children.Count > 0) return;
 
         // Check if there are assessments (scores) referencing this criterion
         var assessmentsWithScores = SelectedCourse.Classes
@@ -485,126 +331,73 @@ public partial class CriteriaViewModel : ReactiveValidationObject, IDisposable
         else
             SelectedCourse.RemoveCriterion(criterion);
 
-        SelectedNode = null;
         await ExecuteSave();
     }
 
-    private async Task ExecuteSave()
+    private Task ExecuteSave() => store.SaveAsync();
+
+    void RebuildRows(ObservableCollection<ICriteriaRow> rows)
     {
-        UpdateSelectedCriterionValidation(SelectedNode?.Criterion);
-        // Un porcentaje rechazado no llega al criterio, así que no impide guardar el resto de cambios.
-        if (!SelectedCriterionNameValid || !SelectedCriterionWeightValid)
+        var lifetime = new CompositeDisposable();
+        var commands = new CriteriaRowCommands(
+            node => node == null ? DoAddRootCriterion() : DoAddChildCriterion(node),
+            DoDeleteCriterion,
+            ExecuteSave,
+            ex => _ = notifications.Show("No se pudieron guardar los criterios", ex.Message));
+
+        rowsLifetime.Disposable = lifetime;
+        rows.Clear();
+        if (Criteria.Count > 0)
         {
-            return;
+            AddRows(rows, Criteria, null, commands, lifetime);
         }
 
-        await store.SaveAsync();
+        criterionIdToEditAfterRebuild = null;
+
+        // El peso de un criterio cambia la suma de su grupo y lo que valen los criterios que contiene.
+        rows.OfType<CriterionRow>()
+            .Select(row => row.Criterion.WhenAnyValue(x => x.Weight))
+            .Merge()
+            .Subscribe(_ =>
+            {
+                foreach (var row in rows)
+                {
+                    row.Refresh();
+                }
+            })
+            .DisposeWith(lifetime);
     }
 
-    private async Task DoAdjustWeights()
+    void AddRows(
+        ObservableCollection<ICriteriaRow> rows,
+        IReadOnlyList<ScopedCriterionNode> nodes,
+        CriterionRow? parentRow,
+        CriteriaRowCommands commands,
+        CompositeDisposable lifetime)
     {
-        CriterionWeights.AdjustToWhole(GetSelectedSiblings());
-        ShowSelectedWeight();
-        await ExecuteSave();
-    }
-
-    IReadOnlyList<DynamicCriterion> GetSelectedSiblings()
-    {
-        var criterion = SelectedNode?.Criterion;
-        if (criterion == null || SelectedCourse == null)
+        var group = new CriterionGroup(nodes.Select(node => node.Criterion).ToList());
+        foreach (var node in nodes)
         {
-            return [];
+            var id = node.Criterion.Id;
+            var row = new CriterionRow(
+                node,
+                group,
+                parentRow,
+                !collapsedCriterionIds.Contains(id),
+                id == criterionIdToEditAfterRebuild,
+                commands).DisposeWith(lifetime);
+            row.WhenAnyValue(x => x.IsExpanded)
+                .Subscribe(expanded => _ = expanded ? collapsedCriterionIds.Remove(id) : collapsedCriterionIds.Add(id))
+                .DisposeWith(lifetime);
+            rows.Add(row);
+
+            if (node.Children.Count > 0)
+            {
+                AddRows(rows, node.Children, row, commands, lifetime);
+            }
         }
 
-        return (criterion.Parent?.FilterChildren(SelectedTerm) ?? SelectedCourse.FilterCriteriaTree(SelectedTerm)).ToList();
-    }
-
-    void ShowSelectedWeight()
-    {
-        var criterion = SelectedNode?.Criterion;
-        weightBeforeEditing = criterion?.Weight ?? 0m;
-        SelectedWeightError = null;
-        this.RaiseAndSetIfChanged(
-            ref selectedWeightText,
-            criterion == null ? string.Empty : CriterionWeights.ToPercentText(criterion.Weight),
-            nameof(SelectedWeightText));
-        RaiseWeightSummaryChanged();
-    }
-
-    void ApplySelectedWeightText()
-    {
-        var criterion = SelectedNode?.Criterion;
-        if (criterion == null)
-        {
-            return;
-        }
-
-        var error = ValidateWeightText(criterion, out var weight);
-
-        isApplyingWeightText = true;
-        try
-        {
-            criterion.Weight = error == null ? weight : weightBeforeEditing;
-        }
-        finally
-        {
-            isApplyingWeightText = false;
-        }
-
-        SelectedWeightError = error;
-        RaiseWeightSummaryChanged();
-    }
-
-    string? ValidateWeightText(DynamicCriterion criterion, out decimal weight)
-    {
-        if (!CriterionWeights.TryParsePercent(SelectedWeightText, out weight))
-        {
-            return "Escribe un porcentaje entre 0 y 100.";
-        }
-
-        if (weight < 0m)
-        {
-            return "El peso del criterio no puede ser negativo.";
-        }
-
-        // Si los datos guardados ya superan el 100 %, se permite bajar el peso poco a poco, pero nunca subirlo.
-        var remaining = CriterionWeights.Remaining(GetSelectedSiblings().Where(sibling => !ReferenceEquals(sibling, criterion)));
-        var maximum = Math.Max(remaining, Math.Min(weightBeforeEditing, CriterionWeights.Whole));
-        return weight <= maximum
-            ? null
-            : $"El total superaría el 100 %. El máximo para este criterio es {CriterionWeights.ToPercentText(maximum)} %.";
-    }
-
-    void RaiseWeightSummaryChanged()
-    {
-        this.RaisePropertyChanged(nameof(WeightSummary));
-        this.RaisePropertyChanged(nameof(CanAdjustWeights));
-    }
-
-    IObservable<DynamicCriterion?> ObserveSelectedCriterionChanges()
-    {
-        return this.WhenAnyValue(x => x.SelectedNode)
-            .Select(node => node == null
-                ? Observable.Return<DynamicCriterion?>(null)
-                : node.Criterion.Changed
-                    .Select(_ => (DynamicCriterion?)node.Criterion)
-                    .StartWith(node.Criterion))
-            .Switch();
-    }
-
-    void UpdateSelectedCriterionValidation(DynamicCriterion? criterion)
-    {
-        SelectedCriterionNameValid = criterion == null || HasText(criterion.Name);
-        SelectedCriterionWeightValid = criterion == null || criterion.Weight >= 0m;
-    }
-
-    void RaiseSelectedCriterionStateChanged()
-    {
-        this.RaisePropertyChanged(nameof(HasSelectedCriterion));
-        this.RaisePropertyChanged(nameof(ShowAddChildCriterionAction));
-        this.RaisePropertyChanged(nameof(SelectedCriterionHasChildren));
-        this.RaisePropertyChanged(nameof(SelectedCriterionCanBeDeleted));
-        this.RaisePropertyChanged(nameof(ShowDeleteCriterionAction));
+        rows.Add(new CriterionGroupRow(group, parentRow, commands).DisposeWith(lifetime));
     }
 
     void RaiseCriteriaActionStateChanged()
@@ -614,13 +407,4 @@ public partial class CriteriaViewModel : ReactiveValidationObject, IDisposable
         this.RaisePropertyChanged(nameof(HasCopyCriteriaTargets));
         this.RaisePropertyChanged(nameof(ShowCopyCriteriaAction));
     }
-
-    static ScopedCriterionNode? FindNode(IEnumerable<ScopedCriterionNode> nodes, string criterionId)
-    {
-        return nodes
-            .SelectMany(node => node.SelfAndDescendants())
-            .FirstOrDefault(node => node.Criterion.Id == criterionId);
-    }
-
-    static bool HasText(string? value) => !string.IsNullOrWhiteSpace(value);
 }
