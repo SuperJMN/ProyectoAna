@@ -82,16 +82,18 @@
                 <TreeDataTemplate ItemsSource="{Binding Children}">
                   <WrapGrid ColumnSpacing="8"
                             RowSpacing="8">
-                    <TextBlock Text="{Binding Criterion.Weight, StringFormat='{}{0:0.## %}'}"
-                               MinWidth="60"
-                               VerticalAlignment="Center"
-                               WrapGrid.PreferredWidth="Auto"/>
-                    <TextBlock Text="{Binding Name}"
-                               TextWrapping="Wrap"
+                    <TextBlock TextWrapping="Wrap"
                                VerticalAlignment="Center"
                                WrapGrid.PreferredWidth="*"
                                WrapGrid.WrapMinWidth="120"
-                               WrapGrid.FillWidth="*"/>
+                               WrapGrid.FillWidth="*">
+                      <TextBlock.Text>
+                        <MultiBinding StringFormat="{}{0} ({1:0.## %})">
+                          <Binding Path="Name"/>
+                          <Binding Path="Criterion.Weight"/>
+                        </MultiBinding>
+                      </TextBlock.Text>
+                    </TextBlock>
                     <EnhancedButton Content="Añadir subcriterio"
                                     Icon="{Icon mdi-file-tree-outline}"
                                     Classes="Secondary"
