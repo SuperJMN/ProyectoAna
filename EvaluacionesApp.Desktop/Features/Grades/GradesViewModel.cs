@@ -97,6 +97,9 @@ public partial class GradesViewModel : ReactiveObject, IDisposable
         Save = ReactiveCommand.CreateFromTask(ExecuteSave);
         Reload = ReactiveCommand.CreateFromTask(DoReload);
         RebuildRows = ReactiveCommand.Create(RebuildScoreRows);
+        SelectNextStudent = ReactiveCommand.Create(
+            () => { SelectedScoreRow = NextScoreRow(); },
+            this.WhenAnyValue(x => x.SelectedScoreRow).Select(_ => NextScoreRow() != null));
         OpenCourses = CreateNavigationCommand("Courses");
         OpenClasses = CreateNavigationCommand("Classes");
         OpenStudents = CreateNavigationCommand("Students");
@@ -231,6 +234,7 @@ public partial class GradesViewModel : ReactiveObject, IDisposable
     public ReactiveCommand<Unit, Unit> Reload { get; }
     public ReactiveCommand<Unit, Unit> Save { get; }
     public ReactiveCommand<Unit, Unit> RebuildRows { get; }
+    public ReactiveCommand<Unit, Unit> SelectNextStudent { get; }
     public ReactiveCommand<Unit, Unit> OpenCourses { get; }
     public ReactiveCommand<Unit, Unit> OpenClasses { get; }
     public ReactiveCommand<Unit, Unit> OpenStudents { get; }
@@ -333,6 +337,13 @@ public partial class GradesViewModel : ReactiveObject, IDisposable
                 "Crea criterios para este trimestre antes de introducir notas."),
             _ => (string.Empty, string.Empty)
         };
+    }
+
+    ScoreRow? NextScoreRow()
+    {
+        return SelectedScoreRow == null
+            ? null
+            : ScoreRows.SkipWhile(row => !ReferenceEquals(row, SelectedScoreRow)).Skip(1).FirstOrDefault();
     }
 
     ReactiveCommand<Unit, Unit> CreateNavigationCommand(string sectionId)

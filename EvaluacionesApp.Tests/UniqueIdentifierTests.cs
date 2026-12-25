@@ -34,7 +34,7 @@ public class UniqueIdentifierTests
     public async Task Adding_a_class_after_deleting_another_keeps_the_existing_ones()
     {
         using var store = RecordingSchoolStore.FromDomain(CreateRoot());
-        using var viewModel = new ClassesViewModel(store, new NullNotificationService());
+        using var viewModel = new ClassesViewModel(store, new ConfirmingDialog(), new NullNotificationService());
         var course = viewModel.SelectedCourse!;
         course.RemoveClass(course.Classes.Single(c => c.Name == "A"));
 
@@ -48,7 +48,7 @@ public class UniqueIdentifierTests
     public async Task Adding_a_course_after_deleting_another_keeps_the_existing_ones()
     {
         using var store = RecordingSchoolStore.FromDomain(CreateRoot());
-        using var viewModel = new CoursesViewModel(store, new NullNotificationService());
+        using var viewModel = new CoursesViewModel(store, new ConfirmingDialog(), new NullNotificationService());
         store.Root.RemoveCourse(store.Root.Courses.Single(c => c.Name == "Primero"));
 
         await viewModel.AddCourse.Execute();

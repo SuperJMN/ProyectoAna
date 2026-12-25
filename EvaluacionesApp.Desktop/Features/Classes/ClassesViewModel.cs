@@ -14,6 +14,8 @@ using ReactiveUI.Validation.Helpers;
 using System.Threading.Tasks;
 using EvaluacionesApp.Desktop.Dynamic;
 using EvaluacionesApp.Desktop.Persistence;
+using EvaluacionesApp.Desktop.ViewModels;
+using Zafiro.Avalonia.Dialogs;
 using Zafiro.UI;
 using Zafiro.UI.Shell.Utils;
 
@@ -25,6 +27,7 @@ public partial class ClassesViewModel : ReactiveValidationObject, IDisposable
     private static readonly ReadOnlyObservableCollection<DynamicCourse> EmptyCourses = new(new ObservableCollection<DynamicCourse>());
 
     private readonly IDynamicSchoolStore store;
+    private readonly IDialog dialogService;
     private readonly INotificationService notifications;
     private readonly CompositeDisposable anchors = new();
     private CompositeDisposable? courseAnchors;
@@ -37,14 +40,17 @@ public partial class ClassesViewModel : ReactiveValidationObject, IDisposable
     [Reactive] private DynamicClass? selectedClass;
 
     public ReactiveCommand<Unit, Unit> AddClass { get; }
+    public ReactiveCommand<Unit, Unit> DeleteClass { get; }
     public ReactiveCommand<Unit, Unit> Save { get; }
 
-    public ClassesViewModel(IDynamicSchoolStore store, INotificationService notifications)
+    public ClassesViewModel(IDynamicSchoolStore store, IDialog dialogService, INotificationService notifications)
     {
         this.store = store;
+        this.dialogService = dialogService;
         this.notifications = notifications;
         var canAdd = this.WhenAnyValue(x => x.SelectedCourse).Select(c => c != null);
         AddClass = ReactiveCommand.CreateFromTask(DoAddClass, canAdd);
+        DeleteClass = ReactiveCommand.CreateFromTask(DoDeleteClass, this.WhenAnyValue(x => x.SelectedClass).Select(cls => cls != null));
         this.ValidationRule(ObserveSelectedClassName(), "El nombre de la clase no puede estar vacio");
         Save = ReactiveCommand.CreateFromTask(ExecuteSave, ValidationContext.Valid);
         Save.ThrownExceptions
@@ -72,7 +78,11 @@ public partial class ClassesViewModel : ReactiveValidationObject, IDisposable
             .ObserveOn(RxSchedulers.MainThreadScheduler)
             .Subscribe(_ =>
             {
-                EnsureSelectedCourse();
+                if (SelectedCourse == null || !Courses.Contains(SelectedCourse))
+                {
+                    SelectedCourse = Courses.FirstOrDefault();
+                }
+
                 RaiseClassStateChanged();
             })
             .DisposeWith(anchors);
@@ -121,14 +131,6 @@ public partial class ClassesViewModel : ReactiveValidationObject, IDisposable
         RaiseClassStateChanged();
     }
 
-    void EnsureSelectedCourse()
-    {
-        if (SelectedCourse == null || !Courses.Contains(SelectedCourse))
-        {
-            SelectedCourse = Courses.FirstOrDefault();
-        }
-    }
-
     async Task DoAddClass()
     {
         if (SelectedCourse == null)
@@ -140,6 +142,30 @@ public partial class ClassesViewModel : ReactiveValidationObject, IDisposable
         var model = new Class { Id = Guid.NewGuid().ToString(), Name = $"Clase {idx}" };
         var cls = SelectedCourse.AddClass(model);
         SelectedClass = cls;
+        await ExecuteSave();
+    }
+
+    async Task DoDeleteClass()
+    {
+        var course = SelectedCourse;
+        var cls = SelectedClass;
+        if (course == null || cls == null)
+        {
+            return;
+        }
+
+        var confirmation = await dialogService.ShowConfirmation(
+            "Eliminar clase",
+            DeletionMessages.ForClass(cls),
+            "Sí, eliminar",
+            "Cancelar");
+        if (!confirmation.HasValue || !confirmation.Value)
+        {
+            return;
+        }
+
+        course.RemoveClass(cls);
+        SelectedClass = course.Classes.FirstOrDefault();
         await ExecuteSave();
     }
 

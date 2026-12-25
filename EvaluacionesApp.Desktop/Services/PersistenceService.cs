@@ -203,6 +203,7 @@ public class PersistenceService
 
         return HasNull(root.Courses)
             || root.Courses?.Any(course => HasNull(course.Classes)
+                || HasNull(course.Assessments)
                 || course.Classes?.Any(cls => HasNull(cls.Students) || HasNull(cls.Assessments) || HasNull(cls.Scores)) == true) == true;
     }
 
@@ -409,7 +410,7 @@ public class PersistenceService
         {
             foreach (var cls in source.Classes)
             {
-                var criteria = ConvertAssessmentsToCriteria(cls).ToList();
+                var criteria = ConvertAssessmentsToCriteria(cls.Assessments).ToList();
                 if (criteria.Count == 0)
                 {
                     continue;
@@ -418,6 +419,11 @@ public class PersistenceService
                 course.Criteria = criteria;
                 break;
             }
+        }
+
+        if (course.Criteria.Count == 0)
+        {
+            course.Criteria = ConvertAssessmentsToCriteria(source.Assessments).ToList();
         }
 
         return course;
@@ -457,16 +463,16 @@ public class PersistenceService
         };
     }
 
-    static IEnumerable<Criterion> ConvertAssessmentsToCriteria(PersistedClass source)
+    static IEnumerable<Criterion> ConvertAssessmentsToCriteria(List<PersistedAssessment>? source)
     {
-        if (source.Assessments == null || source.Assessments.Count == 0)
+        if (source == null || source.Count == 0)
         {
             return Array.Empty<Criterion>();
         }
 
         var nodes = new Dictionary<string, Criterion>(StringComparer.Ordinal);
 
-        foreach (var assessment in source.Assessments)
+        foreach (var assessment in source)
         {
             if (string.IsNullOrWhiteSpace(assessment.Id))
             {
@@ -486,7 +492,7 @@ public class PersistenceService
             nodes[assessment.Id] = criterion;
         }
 
-        foreach (var assessment in source.Assessments)
+        foreach (var assessment in source)
         {
             if (string.IsNullOrWhiteSpace(assessment.Id))
             {
@@ -502,7 +508,7 @@ public class PersistenceService
         }
 
         var roots = new List<Criterion>();
-        foreach (var assessment in source.Assessments)
+        foreach (var assessment in source)
         {
             if (string.IsNullOrWhiteSpace(assessment.Id))
             {
@@ -576,29 +582,17 @@ public class PersistenceService
             });
         }
 
-        if (classes.Count == 0 && globalCriteria.Count > 0)
-        {
-            var defaultClassId = string.IsNullOrWhiteSpace(course.Id) ? Guid.NewGuid().ToString() : course.Id!;
-            var defaultClassName = string.IsNullOrWhiteSpace(course.Name) ? defaultClassId : course.Name!;
-            classes.Add(new PersistedClass
-            {
-                Id = defaultClassId,
-                Name = defaultClassName,
-                Students = new List<PersistedStudent>(),
-                Assessments = globalCriteria
-                    .Select(entry => CreatePersistedAssessment(entry.WithClass(defaultClassId)))
-                    .ToList(),
-                Scores = new List<PersistedScore>()
-            });
-        }
-
         return new PersistedCourse
         {
             Id = course.Id ?? string.Empty,
             Name = course.Name ?? string.Empty,
             Number = course.Number,
             Terms = course.Terms?.Distinct().OrderBy(x => x).ToList() ?? new List<int>(),
-            Classes = classes
+            Classes = classes,
+            // Los criterios se guardan en cada clase; sin clases, los conserva el propio curso.
+            Assessments = classes.Count == 0 && globalCriteria.Count > 0
+                ? globalCriteria.Select(CreatePersistedAssessment).ToList()
+                : null
         };
     }
 
@@ -697,6 +691,7 @@ public class PersistenceService
         public int? Number { get; set; }
         public List<int> Terms { get; set; } = new();
         public List<PersistedClass> Classes { get; set; } = new();
+        public List<PersistedAssessment>? Assessments { get; set; }
     }
 
     private sealed class PersistedClass

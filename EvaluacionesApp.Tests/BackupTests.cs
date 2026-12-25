@@ -123,8 +123,8 @@ public sealed class BackupTests : IDisposable
         using var store = CreateStore(School("Actual", 4m));
         var scheduler = new TestScheduler();
         var selection = new SchoolSelectionState();
-        using var courses = new CoursesViewModel(store, notifications);
-        using var classes = new ClassesViewModel(store, notifications);
+        using var courses = new CoursesViewModel(store, new ConfirmingDialog(), notifications);
+        using var classes = new ClassesViewModel(store, new ConfirmingDialog(), notifications);
         using var students = new StudentsViewModel(store, new ConfirmingDialog(), notifications, selection);
         using var criteria = new CriteriaViewModel(store, new ConfirmingDialog(), notifications, scheduler);
         using var grades = new GradesViewModel(store, scheduler, null, selection);

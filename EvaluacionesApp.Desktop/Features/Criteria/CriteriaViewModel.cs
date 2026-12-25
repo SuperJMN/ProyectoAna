@@ -239,18 +239,13 @@ public partial class CriteriaViewModel : ReactiveValidationObject, IDisposable
         foreach (var course in root.Courses)
             copyFeature.RegisterCourse(course);
 
-        // Set initial selection and keep it valid when courses are removed or replaced
+        // Set initial selection, and choose another course if the selected one is deleted
+        SelectedCourse = Courses.FirstOrDefault();
         root.CoursesChanges
             .ObserveOn(this.scheduler)
-            .Subscribe(_ =>
-            {
-                if (SelectedCourse == null || !Courses.Contains(SelectedCourse))
-                {
-                    SelectedCourse = Courses.FirstOrDefault();
-                }
-            })
+            .Where(_ => SelectedCourse == null || !Courses.Contains(SelectedCourse))
+            .Subscribe(_ => SelectedCourse = Courses.FirstOrDefault())
             .DisposeWith(anchors);
-        SelectedCourse = Courses.FirstOrDefault();
     }
 
     public ReadOnlyObservableCollection<ScopedCriterionNode> Criteria { get; }

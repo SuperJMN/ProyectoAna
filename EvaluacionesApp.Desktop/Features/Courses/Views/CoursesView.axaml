@@ -20,6 +20,11 @@
                         Classes="Primary"
                         Command="{Binding AddCourse}"
                         IsVisible="{Binding ShowToolbarAddCourseAction}"/>
+        <EnhancedButton Content="Eliminar"
+                        Icon="{Icon mdi-delete-outline}"
+                        Classes="Destructive"
+                        Command="{Binding DeleteCourse}"
+                        IsVisible="{Binding ShowCourseDetails}"/>
       </FlexPanel>
 
       <BootstrapGridPanel MaxColumns="12"

@@ -114,6 +114,12 @@
                                 Classes="Primary"
                                 Command="{Binding AddStudent}"
                                 IsVisible="{Binding ShowToolbarAddStudentAction}" />
+                <EnhancedButton Content="Pegar lista"
+                                HorizontalAlignment="Stretch"
+                                Icon="{Icon mdi-clipboard-text-outline}"
+                                Classes="Secondary"
+                                Command="{Binding PasteStudents}"
+                                IsVisible="{Binding ShowToolbarAddStudentAction}" />
                 <EnhancedButton Content="Seleccionar"
                                 HorizontalAlignment="Stretch"
                                 Icon="{Icon mdi-account-multiple-check-outline}"
@@ -209,6 +215,11 @@
                                 Icon="{Icon mdi-account-plus-outline}"
                                 Classes="Primary"
                                 Command="{Binding AddStudent}"
+                                IsVisible="{Binding CanAddStudentsToSelectedClass}" />
+                <EnhancedButton Content="Pegar lista"
+                                Icon="{Icon mdi-clipboard-text-outline}"
+                                Classes="Secondary"
+                                Command="{Binding PasteStudents}"
                                 IsVisible="{Binding CanAddStudentsToSelectedClass}" />
             </FlexPanel>
         </Panel>

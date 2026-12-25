@@ -21,7 +21,9 @@ using EvaluacionesApp.Desktop.Persistence;
 using Zafiro.Avalonia.Dialogs;
 using Zafiro.Avalonia.Misc;
 using Zafiro.UI;
+using Zafiro.UI.Commands;
 using Zafiro.UI.Shell.Utils;
+using Option = Zafiro.Avalonia.Dialogs.Option;
 
 namespace EvaluacionesApp.Desktop.Features.Students;
 
@@ -91,6 +93,7 @@ public partial class StudentsViewModel : ReactiveValidationObject, IDisposable
     public ReadOnlyObservableCollection<MenuViewModel> MoveStudentsMenu => moveStudentsMenu;
 
     public ReactiveCommand<Unit, Unit> AddStudent { get; }
+    public ReactiveCommand<Unit, Unit> PasteStudents { get; }
     public ReactiveCommand<Unit, Unit> DeleteStudent { get; }
     public ReactiveCommand<Unit, Unit> Save { get; }
     public ReactiveCommand<ClassMoveTarget?, Unit> MoveStudents { get; }
@@ -139,6 +142,7 @@ public partial class StudentsViewModel : ReactiveValidationObject, IDisposable
             (cls, selected, hasTargets) => cls && selected && hasTargets);
 
         AddStudent = ReactiveCommand.CreateFromTask(DoAddStudent, canAdd);
+        PasteStudents = ReactiveCommand.CreateFromTask(DoPasteStudents, canAdd);
         DeleteStudent = ReactiveCommand.CreateFromTask(DoDeleteStudent, canDelete);
         this.ValidationRule(ObserveSelectedStudentName(), "El nombre del alumno no puede estar vacio");
         Save = ReactiveCommand.CreateFromTask(ExecuteSave, ValidationContext.Valid);
@@ -206,12 +210,20 @@ public partial class StudentsViewModel : ReactiveValidationObject, IDisposable
             }
         }
 
-        if (SelectedCourse == null || !Courses.Contains(SelectedCourse))
-        {
-            SelectedCourse = Courses.FirstOrDefault();
-        }
-
+        EnsureSelectionExists();
         UpdateStudentsState();
+    }
+
+    void EnsureSelectionExists()
+    {
+        if (SelectedCourse != null && !Courses.Contains(SelectedCourse))
+        {
+            SelectedCourse = ResolveCourse(null);
+        }
+        else if (SelectedCourse != null && SelectedClass != null && !SelectedCourse.Classes.Contains(SelectedClass))
+        {
+            SelectedClass = SelectedCourse.Classes.FirstOrDefault();
+        }
     }
 
     void RegisterCourse(DynamicCourse course)
@@ -399,6 +411,38 @@ public partial class StudentsViewModel : ReactiveValidationObject, IDisposable
         var student = SelectedClass.AddStudent(model);
         RefreshStudentsSelectionSource();
         SelectStudent(student);
+        await ExecuteSave();
+    }
+
+    async Task DoPasteStudents()
+    {
+        var targetClass = SelectedClass;
+        if (targetClass == null)
+        {
+            return;
+        }
+
+        var list = new StudentListViewModel(targetClass.Students.Select(student => student.FullName));
+        var accepted = await dialogService.Show(
+            list,
+            $"Pegar lista de alumnos en {targetClass.Name}",
+            (IEnumerable<IOption> (StudentListViewModel model, ICloseable closeable) =>
+            [
+                new Option("Añadir", ReactiveCommand.Create(closeable.Close, model.CanAdd).Enhance(), new Settings { IsDefault = true, Role = OptionRole.Primary }),
+                new Option("Cancelar", ReactiveCommand.Create(closeable.Dismiss).Enhance(), new Settings { IsCancel = true, Role = OptionRole.Cancel })
+            ]));
+        if (!accepted)
+        {
+            return;
+        }
+
+        targetClass.AddStudents(list.CreateStudents());
+        RefreshStudentsSelectionSource();
+        if (targetClass.Students.FirstOrDefault() is { } first)
+        {
+            SelectStudent(first);
+        }
+
         await ExecuteSave();
     }
 
@@ -919,6 +963,7 @@ public partial class StudentsViewModel : ReactiveValidationObject, IDisposable
             }
         }
 
+        EnsureSelectionExists();
         UpdateStudentsState();
     }
 }
