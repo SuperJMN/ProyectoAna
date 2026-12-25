@@ -18,6 +18,7 @@ using ReactiveUI.Validation.Helpers;
 using EvaluacionesApp.Desktop.Dynamic;
 using EvaluacionesApp.Desktop.ViewModels;
 using EvaluacionesApp.Desktop.Persistence;
+using Zafiro.Avalonia.Dialogs;
 using Zafiro.Avalonia.Misc;
 using Zafiro.UI;
 using Zafiro.UI.Shell.Utils;
@@ -31,6 +32,7 @@ public partial class StudentsViewModel : ReactiveValidationObject, IDisposable
     private static readonly ReadOnlyObservableCollection<MenuViewModel> EmptyMenuItems = new(new ObservableCollection<MenuViewModel>());
 
     private readonly IDynamicSchoolStore store;
+    private readonly IDialog dialogService;
     private readonly INotificationService notifications;
     private readonly SchoolSelectionState selection;
     private readonly CompositeDisposable anchors = new();
@@ -101,9 +103,10 @@ public partial class StudentsViewModel : ReactiveValidationObject, IDisposable
         set => SetSelectedStudent(value, true);
     }
 
-    public StudentsViewModel(IDynamicSchoolStore store, INotificationService notifications, SchoolSelectionState? selection = null)
+    public StudentsViewModel(IDynamicSchoolStore store, IDialog dialogService, INotificationService notifications, SchoolSelectionState? selection = null)
     {
         this.store = store;
+        this.dialogService = dialogService;
         this.notifications = notifications;
         this.selection = selection ?? new SchoolSelectionState();
 
@@ -387,7 +390,7 @@ public partial class StudentsViewModel : ReactiveValidationObject, IDisposable
         }
 
         var idx = SelectedClass.Students.Count + 1;
-        var model = new Student { Id = $"student-{idx}", FirstName = $"Alumno {idx}" };
+        var model = new Student { Id = Guid.NewGuid().ToString(), FirstName = $"Alumno {idx}" };
         var student = SelectedClass.AddStudent(model);
         RefreshStudentsSelectionSource();
         SelectStudent(student);
@@ -659,14 +662,24 @@ public partial class StudentsViewModel : ReactiveValidationObject, IDisposable
     async Task DoDeleteStudent()
     {
         var studentsToDelete = StudentsSelection.SelectedItems.ToList();
-        if (studentsToDelete.Count == 0 || SelectedClass == null)
+        var sourceClass = SelectedClass;
+        if (studentsToDelete.Count == 0 || sourceClass == null)
+        {
+            return;
+        }
+
+        var confirmed = await Confirm(
+            studentsToDelete.Count == 1 ? "Eliminar alumno" : "Eliminar alumnos",
+            $"Se eliminará a {DescribeStudents(studentsToDelete)}{DescribeLostScores(sourceClass, studentsToDelete)}. Esta acción no se puede deshacer.",
+            "Sí, eliminar");
+        if (!confirmed)
         {
             return;
         }
 
         foreach (var student in studentsToDelete)
         {
-            SelectedClass.RemoveStudent(student);
+            sourceClass.RemoveStudent(student);
         }
 
         RefreshStudentsSelectionSource();
@@ -675,7 +688,8 @@ public partial class StudentsViewModel : ReactiveValidationObject, IDisposable
 
     async Task DoMoveStudents(ClassMoveTarget? target)
     {
-        if (target == null || SelectedClass == null || SelectedCourse == null)
+        var sourceClass = SelectedClass;
+        if (target == null || sourceClass == null || SelectedCourse == null)
         {
             return;
         }
@@ -686,15 +700,28 @@ public partial class StudentsViewModel : ReactiveValidationObject, IDisposable
             return;
         }
 
-        if (ReferenceEquals(target.Class, SelectedClass))
+        if (ReferenceEquals(target.Class, sourceClass))
         {
             return;
         }
 
+        // Las clases de un curso comparten criterios; las de otro curso no, y allí las notas no tendrían sentido.
+        var keepsScores = ReferenceEquals(target.Course, SelectedCourse);
+        if (!keepsScores && CountScores(sourceClass, studentsToMove) > 0)
+        {
+            var confirmed = await Confirm(
+                "Mover a otro curso",
+                $"{target.CourseName} tiene otros criterios de evaluación. Se moverá a {DescribeStudents(studentsToMove)}{DescribeLostScores(sourceClass, studentsToMove)}.",
+                "Sí, mover");
+            if (!confirmed)
+            {
+                return;
+            }
+        }
+
         foreach (var student in studentsToMove)
         {
-            SelectedClass.RemoveStudent(student);
-            target.Class.AddStudent(student.ToDomain());
+            sourceClass.MoveStudentTo(target.Class, student, keepsScores);
         }
 
         SelectedCourse = target.Course;
@@ -702,6 +729,33 @@ public partial class StudentsViewModel : ReactiveValidationObject, IDisposable
         RefreshStudentsSelectionSource();
 
         await ExecuteSave();
+    }
+
+    async Task<bool> Confirm(string title, string message, string acceptText)
+    {
+        var confirmation = await dialogService.ShowConfirmation(title, message, acceptText, "Cancelar");
+        return confirmation.HasValue && confirmation.Value;
+    }
+
+    static int CountScores(DynamicClass cls, IReadOnlyCollection<DynamicStudent> students)
+    {
+        var ids = students.Select(student => student.Id).ToHashSet();
+        return cls.Assessments.Count(assessment => assessment.Score.HasValue && ids.Contains(assessment.StudentId));
+    }
+
+    static string DescribeStudents(IReadOnlyCollection<DynamicStudent> students)
+    {
+        return students.Count == 1 ? $"«{students.First().FullName}»" : $"{students.Count} alumnos";
+    }
+
+    static string DescribeLostScores(DynamicClass cls, IReadOnlyCollection<DynamicStudent> students)
+    {
+        return CountScores(cls, students) switch
+        {
+            0 => string.Empty,
+            1 => " y se perderá 1 nota",
+            var count => $" y se perderán {count} notas"
+        };
     }
 
     async Task ExecuteSave()

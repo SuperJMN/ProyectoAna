@@ -25,24 +25,20 @@ public sealed class InitialSetupApplicator
         ArgumentNullException.ThrowIfNull(draft);
 
         var created = draft.Courses
-            .Select(courseDraft =>
+            .Select(courseDraft => store.Root.AddCourse(new Course
             {
-                var courseId = NextCourseId();
-                return store.Root.AddCourse(new Course
-                {
-                    Id = courseId,
-                    Name = courseDraft.Name,
-                    Number = courseDraft.Number,
-                    Terms = [1, 2, 3],
-                    Classes = courseDraft.Classes
-                        .Select((className, index) => new Class
-                        {
-                            Id = $"{courseId}-class-{index + 1}",
-                            Name = className
-                        })
-                        .ToList()
-                });
-            })
+                Id = Guid.NewGuid().ToString(),
+                Name = courseDraft.Name,
+                Number = courseDraft.Number,
+                Terms = [1, 2, 3],
+                Classes = courseDraft.Classes
+                    .Select(className => new Class
+                    {
+                        Id = Guid.NewGuid().ToString(),
+                        Name = className
+                    })
+                    .ToList()
+            }))
             .ToList();
 
         var firstCourse = created.FirstOrDefault();
@@ -53,20 +49,6 @@ public sealed class InitialSetupApplicator
 
         await store.SaveAsync(cancellationToken);
         return new InitialSetupResult(created, firstCourse, firstClass);
-    }
-
-    string NextCourseId()
-    {
-        var index = store.Root.Courses.Count + 1;
-        string id;
-        do
-        {
-            id = $"course-{index}";
-            index++;
-        }
-        while (store.Root.Courses.Any(course => course.Id == id));
-
-        return id;
     }
 }
 

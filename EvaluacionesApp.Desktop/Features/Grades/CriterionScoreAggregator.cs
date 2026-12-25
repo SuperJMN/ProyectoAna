@@ -14,19 +14,18 @@ public static class CriterionScoreAggregator
 
         return node.Children.Count == 0
             ? row.GetScore(node.Criterion.Id)
-            : AggregateChildren(node, row);
+            : Compute(node.Children, row);
     }
 
-    static decimal? AggregateChildren(ScopedCriterionNode node, ScoreRow row)
+    /// <summary>Media ponderada de los criterios con nota; los que no la tienen no cuentan.</summary>
+    public static decimal? Compute(IReadOnlyCollection<ScopedCriterionNode> siblings, ScoreRow row)
     {
-        if (node.Children.Count == 0)
-        {
-            return null;
-        }
+        ArgumentNullException.ThrowIfNull(siblings);
+        ArgumentNullException.ThrowIfNull(row);
 
         var contributions = new List<(decimal Value, decimal Weight)>();
 
-        foreach (var child in node.Children)
+        foreach (var child in siblings)
         {
             var childScore = Compute(child, row);
             if (!childScore.HasValue)

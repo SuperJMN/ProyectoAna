@@ -40,7 +40,7 @@ public sealed class ValidationViewModelTests
     public void StudentsViewModel_reports_error_when_selected_student_name_is_empty()
     {
         using var store = RecordingSchoolStore.FromDomain(CreateRoot());
-        using var viewModel = new StudentsViewModel(store, new NullNotificationService());
+        using var viewModel = new StudentsViewModel(store, new ConfirmingDialog(), new NullNotificationService());
 
         var student = viewModel.SelectedStudent!;
         student.FirstName = "";
@@ -53,7 +53,7 @@ public sealed class ValidationViewModelTests
     public async Task StudentsViewModel_selects_new_student_after_add()
     {
         using var store = RecordingSchoolStore.FromDomain(CreateRoot());
-        using var viewModel = new StudentsViewModel(store, new NullNotificationService());
+        using var viewModel = new StudentsViewModel(store, new ConfirmingDialog(), new NullNotificationService());
 
         await viewModel.AddStudent.Execute();
 
@@ -160,7 +160,7 @@ public sealed class ValidationViewModelTests
     public async Task StudentsViewModel_keeps_new_student_selected_while_editing_name()
     {
         using var store = RecordingSchoolStore.FromDomain(CreateRoot());
-        using var viewModel = new StudentsViewModel(store, new NullNotificationService());
+        using var viewModel = new StudentsViewModel(store, new ConfirmingDialog(), new NullNotificationService());
 
         await viewModel.AddStudent.Execute();
         var student = viewModel.SelectedStudent!;
@@ -177,7 +177,7 @@ public sealed class ValidationViewModelTests
     public void StudentsViewModel_setting_selected_student_updates_single_selection()
     {
         using var store = RecordingSchoolStore.FromDomain(CreateRoot());
-        using var viewModel = new StudentsViewModel(store, new NullNotificationService());
+        using var viewModel = new StudentsViewModel(store, new ConfirmingDialog(), new NullNotificationService());
         var student = viewModel.SelectedClass!.Students.Last();
 
         viewModel.SelectedStudent = student;
@@ -190,7 +190,7 @@ public sealed class ValidationViewModelTests
     public void StudentsViewModel_uses_the_compact_selection_source_for_selection_model()
     {
         using var store = RecordingSchoolStore.FromDomain(CreateRoot());
-        using var viewModel = new StudentsViewModel(store, new NullNotificationService());
+        using var viewModel = new StudentsViewModel(store, new ConfirmingDialog(), new NullNotificationService());
 
         Assert.Same(viewModel.CompactSelectionStudents, viewModel.StudentsSelection.SelectionModel.Source);
         Assert.Equal(viewModel.SelectedClass!.Students.Select(student => student.Id), viewModel.CompactSelectionStudents.Select(student => student.Id));
@@ -200,7 +200,7 @@ public sealed class ValidationViewModelTests
     public void StudentsViewModel_selected_student_ignores_items_from_other_classes()
     {
         using var store = RecordingSchoolStore.FromDomain(CreateRootWithTwoClasses());
-        using var viewModel = new StudentsViewModel(store, new NullNotificationService());
+        using var viewModel = new StudentsViewModel(store, new ConfirmingDialog(), new NullNotificationService());
         var selectedStudent = viewModel.SelectedStudent!;
         var selectedClass = viewModel.SelectedClass!;
         var otherClass = viewModel.SelectedCourse!.Classes.Single(cls => !ReferenceEquals(cls, selectedClass));
@@ -216,7 +216,7 @@ public sealed class ValidationViewModelTests
     public void StudentsViewModel_exposes_action_hierarchy_for_selected_students()
     {
         using var store = RecordingSchoolStore.FromDomain(CreateRootWithTwoClasses());
-        using var viewModel = new StudentsViewModel(store, new NullNotificationService());
+        using var viewModel = new StudentsViewModel(store, new ConfirmingDialog(), new NullNotificationService());
 
         Assert.True(viewModel.HasSelectedStudents);
         Assert.True(viewModel.HasMoveTargets);
@@ -237,7 +237,7 @@ public sealed class ValidationViewModelTests
     public void StudentsViewModel_move_menu_excludes_the_current_class()
     {
         using var store = RecordingSchoolStore.FromDomain(CreateRootWithTwoClasses());
-        using var viewModel = new StudentsViewModel(store, new NullNotificationService());
+        using var viewModel = new StudentsViewModel(store, new ConfirmingDialog(), new NullNotificationService());
 
         var initialMenu = Assert.Single(viewModel.MoveStudentsMenu);
         Assert.Equal(["B"], initialMenu.Children.Select(item => item.Header));
@@ -252,7 +252,7 @@ public sealed class ValidationViewModelTests
     public void StudentsViewModel_hides_move_action_when_there_is_no_target_class()
     {
         using var store = RecordingSchoolStore.FromDomain(CreateRoot());
-        using var viewModel = new StudentsViewModel(store, new NullNotificationService());
+        using var viewModel = new StudentsViewModel(store, new ConfirmingDialog(), new NullNotificationService());
 
         Assert.False(viewModel.HasMoveTargets);
         Assert.True(viewModel.HasSelectedStudents);
@@ -265,7 +265,7 @@ public sealed class ValidationViewModelTests
     public async Task StudentsViewModel_keeps_new_student_selected_after_add()
     {
         using var store = RecordingSchoolStore.FromDomain(CreateRoot());
-        using var viewModel = new StudentsViewModel(store, new NullNotificationService());
+        using var viewModel = new StudentsViewModel(store, new ConfirmingDialog(), new NullNotificationService());
 
         await viewModel.AddStudent.Execute();
 
@@ -279,7 +279,7 @@ public sealed class ValidationViewModelTests
     public async Task StudentsViewModel_resets_selection_mode_when_selected_class_changes()
     {
         using var store = RecordingSchoolStore.FromDomain(CreateRootWithTwoClasses());
-        using var viewModel = new StudentsViewModel(store, new NullNotificationService());
+        using var viewModel = new StudentsViewModel(store, new ConfirmingDialog(), new NullNotificationService());
 
         await viewModel.EnterCompactSelectionMode.Execute();
         viewModel.SelectedClass = viewModel.SelectedCourse!.Classes[1];
@@ -295,7 +295,7 @@ public sealed class ValidationViewModelTests
     public async Task StudentsViewModel_exposes_empty_state_until_first_student_is_added()
     {
         using var store = RecordingSchoolStore.FromDomain(CreateRootWithoutStudents());
-        using var viewModel = new StudentsViewModel(store, new NullNotificationService());
+        using var viewModel = new StudentsViewModel(store, new ConfirmingDialog(), new NullNotificationService());
 
         Assert.True(viewModel.HasStudentsEmptyState);
         Assert.False(viewModel.HasStudentsInSelectedClass);

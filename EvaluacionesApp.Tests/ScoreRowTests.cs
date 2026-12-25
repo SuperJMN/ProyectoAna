@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reactive.Concurrency;
 using System.Threading.Tasks;
 using EvaluacionesApp.Desktop.Dynamic;
 using EvaluacionesApp.Desktop.Persistence;
+using EvaluacionesApp.Desktop.ViewModels;
 using EvaluacionesApp.Tests.Support;
 using EvaluacionesApp.Desktop.Features.Grades;
 using Xunit;
@@ -50,24 +52,28 @@ public class ScoreRowTests
         var leaves = new List<DynamicCriterion>(course.Criteria);
 
         var row = new ScoreRow(cls, student, leaves, 1, scheduler);
-        row.SetWeights(new Dictionary<string, decimal>
-        {
-            ["crit-1"] = 0.5m,
-            ["crit-2"] = 0.5m
-        });
+        row.SetCriteria(BuildTree(course));
 
-        Assert.Equal(0m, row.Total);
+        Assert.Null(row.Total);
+        Assert.Equal("Faltan 2 notas por poner", row.PendingText);
+
         row["crit-1"].Value = 8m;
-        row["crit-2"].Value = 4m;
-        Assert.Equal(6m, row.Total);
+        Assert.Equal(8m, row.Total);
+        Assert.Equal("Falta 1 nota por poner", row.PendingText);
 
-        row.SetWeights(new Dictionary<string, decimal>
-        {
-            ["crit-1"] = 0.8m,
-            ["crit-2"] = 0.2m
-        });
+        row["crit-2"].Value = 5m;
+        Assert.Equal(7m, row.Total!.Value, 6);
+        Assert.Null(row.PendingText);
 
-        Assert.Equal(7.2m, row.Total);
+        course.Criteria[1].Weight = 2m;
+        row.SetCriteria(BuildTree(course));
+
+        Assert.Equal(6.5m, row.Total);
+    }
+
+    static List<ScopedCriterionNode> BuildTree(DynamicCourse course)
+    {
+        return course.Criteria.Select(criterion => ScopedCriterionNode.Build(criterion, 1)!).ToList();
     }
 
     [Fact]

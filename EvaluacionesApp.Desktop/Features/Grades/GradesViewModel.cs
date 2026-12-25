@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Globalization;
 using System.Linq;
 using System.Reactive;
 using System.Reactive.Concurrency;
@@ -36,7 +37,6 @@ public partial class GradesViewModel : ReactiveObject, IDisposable
 
     [Reactive(SetModifier = AccessModifier.Private)]
     private ReadOnlyObservableCollection<ScoreRow> scoreRows = new(new ObservableCollection<ScoreRow>());
-    private Dictionary<string, decimal> weights = new();
     private DynamicRoot? root;
     private bool syncingSchoolSelection;
 
@@ -254,7 +254,6 @@ public partial class GradesViewModel : ReactiveObject, IDisposable
 
         scoreRowsCache.Edit(cache => cache.Clear());
         leafCriteriaInternal.Clear();
-        weights = new Dictionary<string, decimal>();
 
         var courseOption = Maybe<DynamicCourse>.From(SelectedCourse);
         var classOption = Maybe<DynamicClass>.From(SelectedClass);
@@ -283,14 +282,12 @@ public partial class GradesViewModel : ReactiveObject, IDisposable
             leafCriteriaInternal.Add(leaf);
         }
 
-        weights = ComputeWeights(tree);
-
         scoreRowsCache.Edit(cache =>
         {
             foreach (var student in cls.Students)
             {
                 var row = new ScoreRow(cls, student, leaves, SelectedTerm, scheduler);
-                row.SetWeights(weights);
+                row.SetCriteria(tree);
                 cache.AddOrUpdate(row);
             }
         });
@@ -356,43 +353,6 @@ public partial class GradesViewModel : ReactiveObject, IDisposable
         {
             SelectedClass = resolved;
         }
-    }
-
-    static Dictionary<string, decimal> ComputeWeights(IReadOnlyCollection<ScopedCriterionNode> roots)
-    {
-        if (roots.Count == 0)
-        {
-            return new Dictionary<string, decimal>();
-        }
-
-        var contributions = new Dictionary<string, decimal>();
-        var rootEntries = roots
-            .Select(node => (Node: node, Weight: Math.Max(node.Criterion.Weight, 0m)))
-            .ToList();
-
-        if (rootEntries.Count == 0)
-        {
-            return contributions;
-        }
-
-        var rootWeightSum = rootEntries.Sum(entry => entry.Weight);
-        if (rootWeightSum <= 0m)
-        {
-            var equalShare = 1m / rootEntries.Count;
-            foreach (var entry in rootEntries)
-            {
-                DistributeWeight(entry.Node, equalShare, contributions);
-            }
-            return contributions;
-        }
-
-        foreach (var entry in rootEntries)
-        {
-            var share = entry.Weight / rootWeightSum;
-            DistributeWeight(entry.Node, share, contributions);
-        }
-
-        return contributions;
     }
 
     void BindSchoolSelection()
@@ -537,45 +497,6 @@ public partial class GradesViewModel : ReactiveObject, IDisposable
         return Courses.FirstOrDefault(course => course.Classes.Contains(cls));
     }
 
-    static void DistributeWeight(
-        ScopedCriterionNode node,
-        decimal allocatedWeight,
-        IDictionary<string, decimal> contributions)
-    {
-        if (node.Children.Count == 0)
-        {
-            contributions[node.Id] = allocatedWeight;
-            return;
-        }
-
-        var childEntries = node.Children
-            .Select(child => (Node: child, Weight: Math.Max(child.Criterion.Weight, 0m)))
-            .ToList();
-
-        if (childEntries.Count == 0)
-        {
-            contributions[node.Id] = allocatedWeight;
-            return;
-        }
-
-        var weightSum = childEntries.Sum(entry => entry.Weight);
-        if (weightSum <= 0m)
-        {
-            var equalShare = allocatedWeight / childEntries.Count;
-            foreach (var entry in childEntries)
-            {
-                DistributeWeight(entry.Node, equalShare, contributions);
-            }
-            return;
-        }
-
-        foreach (var entry in childEntries)
-        {
-            var share = allocatedWeight * (entry.Weight / weightSum);
-            DistributeWeight(entry.Node, share, contributions);
-        }
-    }
-
     async Task ExecuteSave()
     {
         await store.SaveAsync();
@@ -631,10 +552,10 @@ public partial class ScoreRow : ReactiveObject, IDisposable
     private readonly SourceCache<DynamicAssessment, string> assessments = new(assessment => assessment.CriterionId);
     private readonly Dictionary<string, ScoreBinding> bindingCache = new();
     private readonly CompositeDisposable anchors = new();
-    private readonly Subject<Unit> weightChanges = new();
+    private readonly Subject<Unit> criteriaChanges = new();
     private readonly IScheduler scheduler;
     private readonly DynamicClass @class;
-    private Dictionary<string, decimal> weights = new();
+    private IReadOnlyList<ScopedCriterionNode> criteriaTree = [];
 
     public ScoreRow(DynamicClass cls, DynamicStudent student, IEnumerable<DynamicCriterion> criteria, int term, IScheduler scheduler)
     {
@@ -699,28 +620,52 @@ public partial class ScoreRow : ReactiveObject, IDisposable
         assessment.Score = value;
     }
 
-    decimal CalculateTotal()
+    /// <summary>Nota ponderada de lo ya evaluado, o <c>null</c> si el alumno no tiene ninguna nota.</summary>
+    [ObservableAsProperty(PropertyName = nameof(Total))]
+    private IObservable<decimal?> TotalObservable()
     {
-        return assessments.Items.Sum(assessment => (assessment.Score ?? 0m) * weights.GetValueOrDefault(assessment.CriterionId, 0m));
+        return ScoreChanges()
+            .Select(_ => CriterionScoreAggregator.Compute(criteriaTree, this))
+            .ObserveOn(scheduler);
     }
 
-    [ObservableAsProperty(PropertyName = nameof(Total))]
-    private IObservable<decimal> TotalObservable()
+    /// <summary>Aviso de cuántas notas faltan por poner, o <c>null</c> si están todas.</summary>
+    [ObservableAsProperty(PropertyName = nameof(PendingText))]
+    private IObservable<string?> PendingTextObservable()
+    {
+        return ScoreChanges()
+            .Select(_ => DescribePending())
+            .ObserveOn(scheduler);
+    }
+
+    IObservable<Unit> ScoreChanges()
     {
         return Observable.Merge(
                 assessments.Connect()
                     .AutoRefresh(a => a.Score)
                     .Select(_ => Unit.Default),
-                weightChanges)
-            .Select(_ => CalculateTotal())
-            .StartWith(CalculateTotal())
-            .ObserveOn(scheduler);
+                criteriaChanges)
+            .StartWith(Unit.Default);
     }
 
-    public void SetWeights(Dictionary<string, decimal> map)
+    string? DescribePending()
     {
-        weights = map;
-        weightChanges.OnNext(Unit.Default);
+        var pending = criteriaTree
+            .SelectMany(node => node.SelfAndDescendants())
+            .Count(node => node.IsLeaf && !GetScore(node.Id).HasValue);
+
+        return pending switch
+        {
+            0 => null,
+            1 => "Falta 1 nota por poner",
+            _ => $"Faltan {pending} notas por poner"
+        };
+    }
+
+    public void SetCriteria(IReadOnlyList<ScopedCriterionNode> tree)
+    {
+        criteriaTree = tree;
+        criteriaChanges.OnNext(Unit.Default);
     }
 
     DynamicAssessment EnsureAssessment(string criterionId)
@@ -740,23 +685,37 @@ public partial class ScoreRow : ReactiveObject, IDisposable
     {
         anchors.Dispose();
         assessments.Dispose();
-        weightChanges.Dispose();
+        criteriaChanges.Dispose();
     }
 }
 
 public class ScoreBinding : ReactiveObject
 {
+    public const decimal MinScore = 0m;
+    public const decimal MaxScore = 10m;
+
     private readonly DynamicAssessment assessment;
     private readonly ObservableAsPropertyHelper<decimal?> value;
+    private string text;
+    private string? error;
+    private bool isApplyingText;
 
     public ScoreBinding(DynamicAssessment assessment, IScheduler scheduler)
     {
         this.assessment = assessment;
-        value = assessment
+        text = ToText(assessment.Score);
+
+        var scores = assessment
             .WhenAnyValue(a => a.Score)
             .StartWith(assessment.Score)
-            .ObserveOn(scheduler)
-            .ToProperty(this, binding => binding.Value);
+            .ObserveOn(scheduler);
+
+        value = scores.ToProperty(this, binding => binding.Value);
+
+        assessment
+            .WhenAnyValue(a => a.Score)
+            .Where(_ => !isApplyingText)
+            .Subscribe(ShowScore);
     }
 
     public decimal? Value
@@ -764,4 +723,86 @@ public class ScoreBinding : ReactiveObject
         get => value.Value;
         set => assessment.Score = value;
     }
+
+    /// <summary>
+    /// Nota tal como se escribe. Solo llega al alumno si es válida; si no, conserva la última nota
+    /// válida y <see cref="Error"/> explica el motivo.
+    /// </summary>
+    public string Text
+    {
+        get => text;
+        set
+        {
+            var newText = value ?? string.Empty;
+            if (newText == text)
+            {
+                return;
+            }
+
+            this.RaiseAndSetIfChanged(ref text, newText);
+            ApplyText();
+        }
+    }
+
+    public string? Error
+    {
+        get => error;
+        private set
+        {
+            this.RaiseAndSetIfChanged(ref error, value);
+            this.RaisePropertyChanged(nameof(HasError));
+        }
+    }
+
+    public bool HasError => Error != null;
+
+    void ApplyText()
+    {
+        if (!TryParse(Text, out var score))
+        {
+            var kept = assessment.Score.HasValue ? $" Se mantiene un {ToText(assessment.Score)}." : string.Empty;
+            Error = $"Escribe una nota entre {MinScore} y {MaxScore}.{kept}";
+            return;
+        }
+
+        isApplyingText = true;
+        try
+        {
+            assessment.Score = score;
+        }
+        finally
+        {
+            isApplyingText = false;
+        }
+
+        Error = null;
+    }
+
+    void ShowScore(decimal? score)
+    {
+        this.RaiseAndSetIfChanged(ref text, ToText(score), nameof(Text));
+        Error = null;
+    }
+
+    static bool TryParse(string text, out decimal? score)
+    {
+        score = null;
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return true;
+        }
+
+        // La coma y el punto valen siempre como separador decimal; no se admiten separadores de miles.
+        var normalized = text.Replace(',', '.');
+        if (!decimal.TryParse(normalized, NumberStyles.Number & ~NumberStyles.AllowThousands, CultureInfo.InvariantCulture, out var parsed)
+            || parsed is < MinScore or > MaxScore)
+        {
+            return false;
+        }
+
+        score = parsed;
+        return true;
+    }
+
+    static string ToText(decimal? score) => score?.ToString(CultureInfo.CurrentCulture) ?? string.Empty;
 }
