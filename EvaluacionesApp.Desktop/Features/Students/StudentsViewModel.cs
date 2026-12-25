@@ -390,7 +390,7 @@ public partial class StudentsViewModel : ReactiveValidationObject, IDisposable
         }
 
         var idx = SelectedClass.Students.Count + 1;
-        var model = new Student { Id = $"student-{idx}", FirstName = $"Alumno {idx}" };
+        var model = new Student { Id = Guid.NewGuid().ToString(), FirstName = $"Alumno {idx}" };
         var student = SelectedClass.AddStudent(model);
         RefreshStudentsSelectionSource();
         SelectStudent(student);

@@ -10,6 +10,7 @@
 ## Modelo de Dominio
 
 - `Course` contiene `Classes`, `Criteria` y la lista de `Terms`.
+- Los IDs de cursos, clases, alumnos y criterios nuevos son GUID; no derivarlos del número de elementos, porque un ID repetido reemplaza al existente.
 - `Criterion.Term` define a qué trimestre pertenece un criterio. Si el término es `null`, el criterio se trata como legado del primer trimestre.
 - `Assessment` no tiene `Term`: una nota se identifica por `StudentId + CriterionId`. Para separar trimestres, los criterios de cada trimestre deben tener IDs distintos.
 - Los criterios forman un árbol. Las notas se editan solo en hojas; los padres muestran agregados calculados desde sus hijos. Un criterio sin nota no cuenta como cero, ni en los padres ni en la nota global: solo pondera lo evaluado.

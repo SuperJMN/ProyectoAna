@@ -82,7 +82,7 @@ public partial class CoursesViewModel : ReactiveValidationObject, IDisposable
     {
         var targetRoot = store.Root;
         var idx = targetRoot.Courses.Count + 1;
-        var course = targetRoot.AddCourse(new Course { Id = $"course-{idx}", Name = $"Curso {idx}" });
+        var course = targetRoot.AddCourse(new Course { Id = Guid.NewGuid().ToString(), Name = $"Curso {idx}" });
         SelectedCourse = course;
         await ExecuteSave();
     }
