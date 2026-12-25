@@ -4,7 +4,9 @@ using System.Globalization;
 using System.Linq;
 using System.Reactive.Concurrency;
 using System.Reactive.Linq;
+using System.Threading;
 using System.Threading.Tasks;
+using EvaluacionesApp.Desktop.Dynamic;
 using EvaluacionesApp.Desktop.Features.Criteria;
 using EvaluacionesApp.Desktop.Features.Students;
 using EvaluacionesApp.Desktop.Persistence;
@@ -36,6 +38,63 @@ public class GradesViewModelTests
         Assert.Equal("class-1a", viewModel.SelectedClass?.Id);
         Assert.Equal(3, viewModel.LeafCriteria.Count);
         Assert.Equal(2, viewModel.ScoreRows.Count);
+    }
+
+    [Fact]
+    public async Task Scores_are_saved_within_a_second_without_further_action()
+    {
+        var scheduler = new TestScheduler();
+        using var store = RecordingSchoolStore.FromDomain(CreateRoot());
+        using var viewModel = new GradesViewModel(store, scheduler);
+        await viewModel.Initialization;
+        scheduler.AdvanceBy(TimeSpan.FromSeconds(1).Ticks);
+        var saves = store.SaveCount;
+
+        viewModel.ScoreRows[0][viewModel.LeafCriteria[0].Id].Text = "3";
+        scheduler.AdvanceBy(TimeSpan.FromSeconds(1).Ticks);
+
+        Assert.True(store.SaveCount > saves);
+    }
+
+    [Fact]
+    public async Task Score_entered_while_another_save_is_running_is_saved_afterwards()
+    {
+        var scheduler = new TestScheduler();
+        using var store = new SlowSchoolStore(new DynamicRoot(CreateRoot()));
+        using var viewModel = new GradesViewModel(store, scheduler);
+        await viewModel.Initialization;
+        scheduler.AdvanceBy(TimeSpan.FromSeconds(1).Ticks);
+        var binding = viewModel.ScoreRows[0][viewModel.LeafCriteria[0].Id];
+
+        binding.Text = "3";
+        scheduler.AdvanceBy(TimeSpan.FromSeconds(1).Ticks);
+        binding.Text = "4";
+        scheduler.AdvanceBy(TimeSpan.FromSeconds(1).Ticks);
+        Assert.Equal(1, store.SaveCount);
+
+        store.FinishFirstSave();
+        for (var i = 0; i < 100 && store.SaveCount < 2; i++)
+        {
+            scheduler.AdvanceBy(TimeSpan.FromSeconds(1).Ticks);
+            await Task.Delay(20);
+        }
+
+        Assert.Equal(2, store.SaveCount);
+    }
+
+    sealed class SlowSchoolStore(DynamicRoot root) : IDynamicSchoolStore
+    {
+        private readonly TaskCompletionSource firstSave = new();
+
+        public DynamicRoot Root { get; } = root;
+
+        public int SaveCount { get; private set; }
+
+        public void FinishFirstSave() => firstSave.SetResult();
+
+        public Task SaveAsync(CancellationToken cancellationToken = default) => ++SaveCount == 1 ? firstSave.Task : Task.CompletedTask;
+
+        public void Dispose() => Root.Dispose();
     }
 
     [Fact]

@@ -191,20 +191,85 @@ public sealed class PersistenceServiceTests
         Assert.Equal(7m, score.Score);
     }
 
-    [Fact]
-    public async Task Load_quarantines_corrupt_json_and_propagates_the_error()
+    [Theory]
+    [InlineData("{ invalid json")]
+    [InlineData("")]
+    [InlineData("\0\0\0\0")]
+    [InlineData("null")]
+    [InlineData("{\"courses\":[null]}")]
+    [InlineData("{\"courses\":[{\"classes\":[{\"students\":[null]}]}]}")]
+    public async Task Load_uses_the_automatic_copy_when_the_data_file_is_corrupt(string damaged)
     {
         var path = CreateDataPath();
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        await File.WriteAllTextAsync(path, "{ invalid json");
+        await SaveCourses(path, "Primera", "Segunda");
+        await File.WriteAllTextAsync(path, damaged);
 
         var service = new PersistenceService(path);
+        var loaded = await service.Load();
 
-        await Assert.ThrowsAsync<JsonException>(() => service.Load());
-        var directory = Path.GetDirectoryName(path)!;
-        var fileName = Path.GetFileName(path);
-        var quarantine = Assert.Single(Directory.GetFiles(directory, $"{fileName}.corrupt-*.json"));
-        Assert.Equal("{ invalid json", await File.ReadAllTextAsync(quarantine));
+        Assert.Equal("Primera", Assert.Single(loaded.Courses).Name);
+        Assert.Equal(LoadOutcome.Recovered, service.LastLoadOutcome);
+        Assert.Equal(damaged, await File.ReadAllTextAsync(Assert.Single(Quarantined(path))));
+
+        // El siguiente guardado no puede convertir el archivo dañado en la copia automática.
+        await service.Save(loaded);
+        var copy = new PersistenceService(path + ".bak");
+        Assert.Equal("Primera", Assert.Single((await copy.Load()).Courses).Name);
+    }
+
+    [Fact]
+    public async Task Load_prefers_the_interrupted_save_over_the_older_copy()
+    {
+        var path = CreateDataPath();
+        await SaveCourses(path, "Primera", "Segunda");
+        File.Move(path, path + ".tmp");
+        await File.WriteAllTextAsync(path, "{");
+
+        var loaded = await new PersistenceService(path).Load();
+
+        Assert.Equal("Segunda", Assert.Single(loaded.Courses).Name);
+        Assert.False(File.Exists(path + ".tmp"));
+    }
+
+    [Fact]
+    public async Task Load_skips_a_damaged_interrupted_save()
+    {
+        var path = CreateDataPath();
+        await SaveCourses(path, "Primera", "Segunda");
+        File.Delete(path);
+        await File.WriteAllTextAsync(path + ".tmp", "{ \"courses\": [");
+
+        var loaded = await new PersistenceService(path).Load();
+
+        Assert.Equal("Primera", Assert.Single(loaded.Courses).Name);
+    }
+
+    [Fact]
+    public async Task Load_starts_empty_and_keeps_the_damaged_files_when_no_copy_is_valid()
+    {
+        var path = CreateDataPath();
+        await SaveCourses(path, "Primera", "Segunda");
+        await File.WriteAllTextAsync(path, "{ principal");
+        await File.WriteAllTextAsync(path + ".bak", "{ copia");
+
+        var service = new PersistenceService(path);
+        var loaded = await service.Load();
+        await service.Save(loaded);
+        await service.Save(loaded);
+
+        Assert.Empty(loaded.Courses);
+        Assert.Equal(LoadOutcome.Unrecoverable, service.LastLoadOutcome);
+        var kept = Quarantined(path).Select(File.ReadAllText).Order().ToList();
+        Assert.Equal(["{ copia", "{ principal"], kept);
+    }
+
+    [Fact]
+    public async Task Load_without_any_file_is_a_normal_first_run()
+    {
+        var service = new PersistenceService(CreateDataPath());
+
+        Assert.Empty((await service.Load()).Courses);
+        Assert.Equal(LoadOutcome.Loaded, service.LastLoadOutcome);
     }
 
     [Fact]
@@ -316,6 +381,18 @@ public sealed class PersistenceServiceTests
         Assert.Equal("recovered-from-bak", loaded.Version);
         Assert.Equal("Backup Course", Assert.Single(loaded.Courses).Name);
     }
+
+    static async Task SaveCourses(string path, params string[] names)
+    {
+        var service = new PersistenceService(path);
+        foreach (var name in names)
+        {
+            await service.Save(new Root { Courses = { new Course { Id = "c", Name = name } } });
+        }
+    }
+
+    static string[] Quarantined(string path) =>
+        Directory.GetFiles(Path.GetDirectoryName(path)!, "*.corrupt-*.json");
 
     static string CreateDataPath()
     {

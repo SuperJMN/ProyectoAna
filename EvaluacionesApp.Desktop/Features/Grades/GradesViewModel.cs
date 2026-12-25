@@ -90,7 +90,7 @@ public partial class GradesViewModel : ReactiveObject, IDisposable
         this.selection = selection ?? new SchoolSelectionState();
         this.scheduler = scheduler ?? RxSchedulers.MainThreadScheduler;
         this.shell = shell;
-        var interval = autoSaveInterval ?? TimeSpan.FromSeconds(5);
+        var interval = autoSaveInterval ?? TimeSpan.FromMilliseconds(400);
 
         LeafCriteria = new ReadOnlyObservableCollection<DynamicCriterion>(leafCriteriaInternal);
 
@@ -210,8 +210,11 @@ public partial class GradesViewModel : ReactiveObject, IDisposable
             ? saveSignals.Throttle(interval, this.scheduler)
             : saveSignals;
 
+        // InvokeCommand descartaría la señal si hay otro guardado en curso, y la última nota se quedaría sin guardar.
         savePipeline
-            .InvokeCommand(Save)
+            .Select(_ => Observable.Defer(() => Save.Execute()).Catch(Observable.Empty<Unit>()))
+            .Concat()
+            .Subscribe()
             .DisposeWith(anchors);
     }
 
