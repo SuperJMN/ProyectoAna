@@ -47,6 +47,6 @@
     <PackageReference Include="Zafiro.Avalonia.Dialogs" Version="53.3.1" />
     <PackageReference Include="Zafiro.Avalonia.Generators" Version="53.3.1" PrivateAssets="all" />
     <PackageReference Include="Zafiro.Avalonia.Icons.Optris" Version="53.3.1" />
-    <PackageReference Include="Zafiro.Avalonia.Mcp.AppHost" Version="0.0.61" />
+    <PackageReference Include="Zafiro.Avalonia.Mcp.AppHost" Version="0.0.61" Condition="'$(Configuration)' == 'Debug'" />
   </ItemGroup>
 </Project>

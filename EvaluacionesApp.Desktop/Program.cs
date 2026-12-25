@@ -1,7 +1,9 @@
 ﻿using Avalonia;
 using System;
 using ReactiveUI.Avalonia;
+#if DEBUG
 using Zafiro.Avalonia.Mcp.AppHost;
+#endif
 
 namespace EvaluacionesApp.Desktop;
 
@@ -20,6 +22,8 @@ sealed class Program
             .UsePlatformDetect()
             .WithInterFont()
             .UseReactiveUI(_ => { })
-            .LogToTrace()
-            .UseMcpDiagnostics();
+#if DEBUG
+            .UseMcpDiagnostics()
+#endif
+            .LogToTrace();
 }
